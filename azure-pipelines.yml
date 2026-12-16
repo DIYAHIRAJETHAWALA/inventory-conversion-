@@ -1,0 +1,44 @@
+trigger:
+  branches:
+    include:
+      - main
+      - master
+      - dev
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  imageName: 'restostock-erp'
+
+stages:
+  - stage: BuildAndVerify
+    displayName: 'Build & Typecheck'
+    jobs:
+      - job: Build
+        steps:
+          - task: NodeTool@0
+            inputs:
+              versionSpec: '24.x'
+            displayName: 'Install Node.js 24'
+
+          - script: |
+              npm ci
+              npx tsc --noEmit
+              npm run build
+            displayName: 'Install, Typecheck, and Build'
+
+  - stage: DockerPackage
+    displayName: 'Docker Build'
+    dependsOn: BuildAndVerify
+    jobs:
+      - job: Docker
+        steps:
+          - task: Docker@2
+            displayName: 'Build Docker Image'
+            inputs:
+              command: 'build'
+              Dockerfile: '$(Build.SourcesDirectory)/Dockerfile'
+              tags: |
+                $(Build.BuildId)
+                latest
