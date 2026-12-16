@@ -298,6 +298,7 @@ router.put('/:id', (req, res) => {
 
 router.delete('/', (_req, res) => {
   try {
+    db.prepare('DELETE FROM trader_products WHERE raw_material_id IS NOT NULL').run();
     db.prepare('DELETE FROM raw_materials').run();
     res.json({ deletedAll: true });
   } catch (err: any) {
@@ -308,6 +309,7 @@ router.delete('/', (_req, res) => {
 router.delete('/:id', (req, res) => {
   try {
     const id = Number(req.params.id);
+    db.prepare('DELETE FROM trader_products WHERE raw_material_id = ?').run(id);
     const info = db.prepare('DELETE FROM raw_materials WHERE id = ?').run(id);
     if (info.changes === 0) {
       return res.status(404).json({ error: 'Raw material not found' });
