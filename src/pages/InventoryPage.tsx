@@ -2,163 +2,221 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus,
-  ShoppingCart,
-  CheckCircle2,
-  XCircle,
-  Trash2,
-  Search,
   ChefHat,
+  Trash2,
+  Edit3,
+  Play,
+  AlertCircle,
+  CheckCircle2,
+  AlertTriangle,
+  Upload,
 } from 'lucide-react';
 import { api } from '../lib/api';
-import { formatCurrency, roundDec } from '../lib/unitConversion';
-import { MenuProduct, PurchaseOrder, RawMaterial, Recipe, Supplier } from '../types';
+import { formatCurrency, getCompatibleConsumptionUnits, roundDec } from '../lib/unitConversion';
+import { ConsumptionUnit, FactoryFoodItem, RawMaterial } from '../types';
 import { TopTabs } from '../components/TopTabs';
 import { StatusBadge } from '../components/StatusBadge';
 import { Modal } from '../components/Modal';
 import { NotificationBell } from '../components/NotificationBell';
-import { AddStockModal } from '../components/AddStockModal';
+
+interface DraftFoodIngredient {
+  raw_material_id: number | '';
+  quantity: string;
+  unit: ConsumptionUnit | '';
+}
 
 export const InventoryPage: React.FC = () => {
   const [materials, setMaterials] = useState<RawMaterial[]>([]);
-  const [orders, setOrders] = useState<PurchaseOrder[]>([]);
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [products, setProducts] = useState<MenuProduct[]>([]);
-  const [hoveredPoId, setHoveredPoId] = useState<number | null>(null);
-  const [selectedPo, setSelectedPo] = useState<PurchaseOrder | null>(null);
+  const [foodItems, setFoodItems] = useState<FactoryFoodItem[]>([]);
+  const [selectedItem, setSelectedItem] = useState<FactoryFoodItem | null>(null);
 
-  // Add Inventory Stock (Recipe) Modal - matches screenshot 2
-  const [showAddInventoryStock, setShowAddInventoryStock] = useState(false);
-  const [recipeSearch, setRecipeSearch] = useState('');
-  const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
-  const [invUnits, setInvUnits] = useState('');
-  const [invSellingPrice, setInvSellingPrice] = useState('');
-  const [invCurrency, setInvCurrency] = useState<'INR' | 'USD'>('INR');
-  const [showRecipeBuilder, setShowRecipeBuilder] = useState(false);
-
-  // New Purchase Order Modal (for Restock from Notification Bell)
-  const [showCreatePO, setShowCreatePO] = useState(false);
-  const [poForm, setPoForm] = useState({
-    supplier_id: '',
-    expected_date: '',
-    notes: '',
+  // Add / Edit Food Item & Recipe Modal
+  const [itemModalOpen, setItemModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [itemError, setItemError] = useState('');
+  const [savingItem, setSavingItem] = useState(false);
+  const [itemForm, setItemForm] = useState({
+    name: '',
+    category: '',
+    image_url: '',
+    unit: 'Pieces',
+    cost_price: '',
+    selling_price: '',
     currency: 'INR' as 'INR' | 'USD',
+    notes: '',
   });
-  const [poItems, setPoItems] = useState<{ raw_material_id: number; purchase_qty: number; unit_price: number }[]>([]);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [ingredients, setIngredients] = useState<DraftFoodIngredient[]>([]);
 
-  // Locked PO Detail Modal
-  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  // Produce Modal
+  const [produceOpen, setProduceOpen] = useState(false);
+  const [produceTarget, setProduceTarget] = useState<FactoryFoodItem | null>(null);
+  const [produceQty, setProduceQty] = useState('');
+  const [produceDate, setProduceDate] = useState(new Date().toISOString().slice(0, 10));
+  const [produceNotes, setProduceNotes] = useState('');
+  const [produceError, setProduceError] = useState('');
+  const [producing, setProducing] = useState(false);
 
   const loadAll = async () => {
-    const [mats, pos, sups, recs, prods] = await Promise.all([
-      api.getRawMaterials(),
-      api.getPurchaseOrders(),
-      api.getSuppliers(),
-      api.getRecipes(),
-      api.getProducts(),
-    ]);
+    const [mats, items] = await Promise.all([api.getRawMaterials(), api.getFactoryItems()]);
     setMaterials(mats);
-    setOrders(pos);
-    setSuppliers(sups);
-    setRecipes(recs);
-    setProducts(prods);
+    setFoodItems(items);
+    if (items.length > 0 && !selectedItem) {
+      setSelectedItem(items[0]);
+    } else if (selectedItem) {
+      const updated = items.find((i) => i.id === selectedItem.id);
+      setSelectedItem(updated || items[0] || null);
+    }
   };
 
   useEffect(() => {
     loadAll();
   }, []);
 
-  const openAddInventoryStock = () => {
-    setRecipeSearch('');
-    setSelectedRecipe(null);
-    setInvUnits('');
-    setInvSellingPrice('');
-    setInvCurrency('INR');
-    setShowAddInventoryStock(true);
-  };
-
-  const handleSaveInventoryStock = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedRecipe) return;
-    await api.createProduct({
-      name: `${selectedRecipe.name} (${invUnits || 1} ${selectedRecipe.serving_unit || 'Units'})`,
-      sku: `INV-${selectedRecipe.id}-${Date.now().toString().slice(-4)}`,
-      category: selectedRecipe.category || 'Prepared',
-      recipe_id: selectedRecipe.id,
-      selling_price: Number(invSellingPrice || 0),
-      currency: invCurrency,
-      status: 'Active',
-    });
-    setShowAddInventoryStock(false);
-    await loadAll();
-  };
-
-  const filteredRecipes = recipes.filter((r) =>
-    r.name.toLowerCase().includes(recipeSearch.trim().toLowerCase())
-  );
-
-  const openCreatePO = (targetMat?: RawMaterial) => {
-    setPoForm({
-      supplier_id: targetMat?.supplier_id
-        ? String(targetMat.supplier_id)
-        : suppliers[0]
-        ? String(suppliers[0].id)
-        : '',
-      expected_date: '',
+  const openCreateItem = () => {
+    setEditingId(null);
+    setItemError('');
+    setItemForm({
+      name: '',
+      category: '',
+      image_url: '',
+      unit: 'Pieces',
+      cost_price: '',
+      selling_price: '',
+      currency: 'INR',
       notes: '',
-      currency: targetMat?.currency || 'INR',
     });
-    const mat = targetMat || materials[0];
-    if (mat) {
-      setPoItems([
-        {
-          raw_material_id: mat.id,
-          purchase_qty: 5,
-          unit_price: mat.avg_purchase_price,
-        },
-      ]);
-    } else {
-      setPoItems([]);
+    setIngredients([]);
+    setItemModalOpen(true);
+  };
+
+  const openEditItem = (item: FactoryFoodItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingId(item.id);
+    setItemError('');
+    setItemForm({
+      name: item.name,
+      category: item.category,
+      image_url: item.image_url || '',
+      unit: item.unit,
+      cost_price: String(item.cost_price || item.total_recipe_cost || ''),
+      selling_price: String(item.selling_price || ''),
+      currency: item.currency,
+      notes: item.notes || '',
+    });
+    setIngredients(
+      item.ingredients.map((ing) => ({
+        raw_material_id: ing.raw_material_id,
+        quantity: String(ing.quantity),
+        unit: ing.unit,
+      }))
+    );
+    setItemModalOpen(true);
+  };
+
+  const addIngredientRow = () => {
+    if (materials.length === 0) {
+      setItemError('Please add raw materials on the Raw Material page first.');
+      return;
     }
-    setShowCreatePO(true);
+    setItemError('');
+    setIngredients((prev) => [...prev, { raw_material_id: '', quantity: '', unit: '' }]);
   };
 
-  const handleCreatePO = async (e: React.FormEvent) => {
+  const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    await api.createPurchaseOrder({
-      ...poForm,
-      supplier_id: poForm.supplier_id ? Number(poForm.supplier_id) : null,
-      items: poItems,
-    });
-    setShowCreatePO(false);
+    setItemError('');
+    setSavingItem(true);
+    try {
+      const validIngs = ingredients
+        .filter((r) => r.raw_material_id !== '' && Number(r.quantity) > 0 && r.unit !== '')
+        .map((r) => ({
+          raw_material_id: Number(r.raw_material_id),
+          quantity: Number(r.quantity),
+          unit: r.unit,
+        }));
+
+      if (!itemForm.name.trim()) throw new Error('Food item name is required.');
+      if (validIngs.length === 0) {
+        throw new Error('Please add at least one ingredient with material, quantity, and unit.');
+      }
+
+      const computedRecipeCost = ingredients.reduce((sum, r) => {
+        if (r.raw_material_id === '' || !r.quantity) return sum;
+        const m = materials.find((x) => x.id === Number(r.raw_material_id));
+        if (!m) return sum;
+        let factor = 1;
+        if (r.unit === 'KG' && m.consumption_unit === 'G') factor = 1000;
+        if (r.unit === 'G' && m.consumption_unit === 'KG') factor = 0.001;
+        if (r.unit === 'L' && m.consumption_unit === 'ML') factor = 1000;
+        if (r.unit === 'ML' && m.consumption_unit === 'L') factor = 0.001;
+        return roundDec(sum + Number(r.quantity) * factor * m.cost_per_consumption_unit, 2);
+      }, 0);
+
+      const payload = {
+        ...itemForm,
+        cost_price: itemForm.cost_price !== '' ? Number(itemForm.cost_price) : computedRecipeCost,
+        selling_price: Number(itemForm.selling_price || 0),
+        ingredients: validIngs,
+      };
+
+      if (editingId) {
+        await api.updateFactoryItem(editingId, payload);
+      } else {
+        await api.createFactoryItem(payload);
+      }
+      setItemModalOpen(false);
+      await loadAll();
+    } catch (err: any) {
+      setItemError(err.message || 'Failed to save factory food item');
+    } finally {
+      setSavingItem(false);
+    }
+  };
+
+  const handleDeleteItem = async (item: FactoryFoodItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm(`Delete "${item.name}"? This will also remove it from Inventory Trader.`)) return;
+    await api.deleteFactoryItem(item.id);
+    if (selectedItem?.id === item.id) setSelectedItem(null);
     await loadAll();
   };
 
-  const handleReceivePO = async (po: PurchaseOrder, e?: React.MouseEvent) => {
+  const openProduceModal = (item: FactoryFoodItem, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    if (!confirm(`Mark ${po.po_number} as Received? This will add purchase batches and update factory stock.`)) return;
-    await api.receivePurchaseOrder(po.id);
-    await loadAll();
+    setProduceTarget(item);
+    setProduceQty('');
+    setProduceDate(new Date().toISOString().slice(0, 10));
+    setProduceNotes('');
+    setProduceError('');
+    setProduceOpen(true);
   };
 
-  const handleCancelPO = async (po: PurchaseOrder, e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    await api.cancelPurchaseOrder(po.id);
-    await loadAll();
+  const handleProduceSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!produceTarget) return;
+    setProduceError('');
+    setProducing(true);
+    try {
+      const qty = Number(produceQty);
+      if (!Number.isFinite(qty) || qty <= 0) {
+        throw new Error('Production quantity must be greater than 0.');
+      }
+      await api.produceFactoryItem(produceTarget.id, {
+        quantity_produced: qty,
+        production_date: produceDate,
+        notes: produceNotes.trim(),
+      });
+      setProduceOpen(false);
+      await loadAll();
+    } catch (err: any) {
+      setProduceError(err.message || 'Production failed');
+    } finally {
+      setProducing(false);
+    }
   };
 
-  const handleDeletePO = async (po: PurchaseOrder, e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    if (!confirm(`Delete ${po.po_number}?`)) return;
-    await api.deletePurchaseOrder(po.id);
-    await loadAll();
-  };
-
-  const lowStockCount = materials.filter((m) => m.is_low_stock).length;
-
-  const orderedMaterialIds = orders
-    .filter((o) => o.status === 'Ordered' || o.status === 'Draft')
-    .flatMap((o) => o.items.map((it) => it.raw_material_id));
+  const produceQtyNum = Number(produceQty || 0);
 
   return (
     <div className="space-y-5">
@@ -167,13 +225,9 @@ export const InventoryPage: React.FC = () => {
         <div className="flex items-center gap-2 text-xs text-neutral-500">
           <span>Inventory &amp; Supply</span>
           <span>&gt;</span>
-          <span className="font-semibold text-black">Inventory</span>
+          <span className="font-semibold text-black">Inventory (Factory Production &amp; Recipes)</span>
         </div>
-        <NotificationBell
-          materials={materials}
-          orderedMaterialIds={orderedMaterialIds}
-          onRestockClick={(mat) => openCreatePO(mat)}
-        />
+        <NotificationBell materials={materials} />
       </div>
 
       <TopTabs />
@@ -181,47 +235,49 @@ export const InventoryPage: React.FC = () => {
       {/* Page Heading */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-black">Inventory barrel</h1>
+          <h1 className="text-2xl font-bold text-black">Factory Production &amp; Recipes</h1>
           <p className="text-sm text-neutral-500 mt-0.5">
-            Factory stock and purchase orders are combined into one layer. Hover to preview or click to open details.
+            Manufacture factory food items with raw material recipes. Produced stock syncs automatically to Inventory Trader.
           </p>
         </div>
         <button
-          onClick={openAddInventoryStock}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-black text-white text-sm font-medium hover:bg-neutral-800 transition-colors shadow-xs self-start sm:self-auto"
+          onClick={openCreateItem}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-black text-white text-sm font-medium hover:bg-neutral-800 transition-colors self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
-          Add stock
+          Add Food Item
         </button>
       </div>
 
       {/* Two-Panel Barrel Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* LEFT PANEL: Barrel stock */}
-        <div className="lg:col-span-5 bg-white border border-neutral-200 rounded-xl shadow-xs flex flex-col overflow-hidden">
+        {/* LEFT PANEL: Barrel stock & Recipe Detail */}
+        <div className="lg:col-span-5 bg-white border border-neutral-200 rounded-xl flex flex-col overflow-hidden">
           <div className="px-5 py-4 border-b border-neutral-200 flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-black">Barrel stock</h2>
-              <p className="text-xs text-neutral-500 mt-0.5">Current factory storage stacked by quantity.</p>
+              <h2 className="text-sm font-bold text-black">Factory Barrel Stock</h2>
+              <p className="text-xs text-neutral-500 mt-0.5">
+                Finished factory-produced food items &amp; recipe consumption details.
+              </p>
             </div>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-100 text-black border border-neutral-200">
-              {products.length + materials.length}
+              {foodItems.length}
             </span>
           </div>
 
-          <div className="p-5 flex-1 flex flex-col justify-between">
-            {products.length === 0 && materials.length === 0 ? (
+          <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+            {foodItems.length === 0 ? (
               <div className="py-16 text-center flex flex-col items-center justify-center">
-                <p className="text-sm font-semibold text-black">No factory stock yet</p>
+                <p className="text-sm font-semibold text-black">No factory food items yet</p>
                 <p className="text-xs text-neutral-500 mt-1 mb-4">
-                  Create a purchase order or add raw material stock to see it stacked here.
+                  Add a food item (e.g., Burger Bun, Mayonnaise) with its recipe to start production.
                 </p>
                 <div className="flex items-center gap-2.5">
                   <button
-                    onClick={openAddInventoryStock}
+                    onClick={openCreateItem}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-black text-white text-xs font-medium hover:bg-neutral-800"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Add stock
+                    <Plus className="w-3.5 h-3.5" /> Add Food Item
                   </button>
                   <Link
                     to="/raw-materials"
@@ -232,180 +288,169 @@ export const InventoryPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="space-y-3">
-                {products.map((p) => (
-                  <div key={`prod-${p.id}`} className="p-3 rounded-lg border border-neutral-200 bg-neutral-50/60">
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="font-bold text-black flex items-center gap-1.5">
-                        <ChefHat className="w-3.5 h-3.5" />
-                        {p.name}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-black">
-                          {formatCurrency(p.selling_price, p.currency)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await api.deleteProduct(p.id);
-                            loadAll();
-                          }}
-                          className="text-neutral-400 hover:text-black"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+              <div className="space-y-4">
+                <div className="space-y-2.5">
+                  {foodItems.map((item) => {
+                    const isSelected = selectedItem?.id === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => setSelectedItem(item)}
+                        className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                          isSelected ? 'border-black bg-neutral-50' : 'border-neutral-200 hover:border-neutral-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-black">{item.name}</span>
+                          <span className="font-bold text-black">
+                            {item.available_stock} {item.unit}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-neutral-500 mt-1">
+                          <span>{item.ingredients.length} ingredient(s) per 1 {item.unit}</span>
+                          <span>{formatCurrency(item.selling_price, item.currency)} / {item.unit}</span>
+                        </div>
                       </div>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Item Recipe Breakdown */}
+                {selectedItem && (
+                  <div className="border-t border-neutral-200 pt-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase text-black flex items-center gap-1.5">
+                        <ChefHat className="w-3.5 h-3.5" />
+                        Recipe: {selectedItem.name} (Per 1 {selectedItem.unit})
+                      </span>
+                      <button
+                        onClick={() => openProduceModal(selectedItem)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-black text-white text-xs font-medium hover:bg-neutral-800"
+                      >
+                        <Play className="w-3 h-3" /> Produce
+                      </button>
                     </div>
-                    <div className="text-[11px] text-neutral-500">
-                      Recipe: {p.recipe_name || '—'} · {p.category}
+                    <div className="border border-neutral-200 rounded-lg overflow-hidden">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500 uppercase">
+                          <tr>
+                            <th className="px-3 py-2">Ingredient</th>
+                            <th className="px-3 py-2">Per Unit</th>
+                            <th className="px-3 py-2 text-right">Raw Stock</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-neutral-200">
+                          {selectedItem.ingredients.map((ing, i) => (
+                            <tr key={i}>
+                              <td className="px-3 py-2 font-semibold text-black">{ing.raw_material_name}</td>
+                              <td className="px-3 py-2">
+                                {ing.quantity} {ing.unit}
+                              </td>
+                              <td className="px-3 py-2 text-right text-neutral-600">
+                                {ing.available_in_unit?.toLocaleString()} {ing.unit}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
-                ))}
-                {materials.map((m) => {
-                  const ratio =
-                    m.min_stock_base > 0
-                      ? Math.min(100, Math.max(10, (m.current_stock_base / (m.min_stock_base * 2)) * 100))
-                      : 100;
-                  return (
-                    <div key={m.id} className="p-3 rounded-lg border border-neutral-200 bg-white">
-                      <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="font-semibold text-black">{m.name}</span>
-                        <span className="font-bold text-black">{m.display_primary}</span>
-                      </div>
-                      <div className="h-2.5 w-full rounded-full bg-neutral-100 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${m.is_low_stock ? 'bg-black' : 'bg-black'}`}
-                          style={{ width: `${ratio}%` }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-neutral-500 mt-1.5">
-                        <span>{formatCurrency(m.stock_value, m.currency)}</span>
-                        <span>
-                          {m.available_consumption_qty.toLocaleString()} {m.consumption_unit}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {materials.length > 0 && (
-              <div className="pt-5 mt-5 border-t border-neutral-200 flex flex-wrap items-center gap-2.5">
-                <button
-                  onClick={() => openCreatePO()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-black text-white text-xs font-medium hover:bg-neutral-800"
-                >
-                  <Plus className="w-3.5 h-3.5" /> New Purchase Order
-                </button>
-                <Link
-                  to="/raw-materials"
-                  className="inline-flex items-center px-3.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-medium text-black hover:bg-neutral-50"
-                >
-                  Manage raw materials
-                </Link>
+                )}
               </div>
             )}
           </div>
         </div>
 
-        {/* RIGHT PANEL: Purchase Orders */}
-        <div className="lg:col-span-7 bg-white border border-neutral-200 rounded-xl shadow-xs flex flex-col overflow-hidden">
+        {/* RIGHT PANEL: Factory Food Items & Production */}
+        <div className="lg:col-span-7 bg-white border border-neutral-200 rounded-xl flex flex-col overflow-hidden">
           <div className="px-5 py-4 border-b border-neutral-200 flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-black">Purchase Orders</h2>
+              <h2 className="text-sm font-bold text-black">Factory Food Items &amp; Recipes</h2>
               <p className="text-xs text-neutral-500 mt-0.5">
-                Hover to preview · click to lock order details · receive stock into factory barrel.
+                Click Produce to manufacture units, deduct raw materials, and sync stock to Inventory Trader.
               </p>
             </div>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-100 text-black border border-neutral-200">
-              {orders.length}
+              {foodItems.length}
             </span>
           </div>
 
-          <div className="divide-y divide-[#E5E7EB] flex-1">
-            {orders.length === 0 ? (
+          <div className="divide-y divide-neutral-200 flex-1">
+            {foodItems.length === 0 ? (
               <div className="py-20 text-center px-6">
-                <p className="text-sm font-semibold text-black">No purchase orders yet</p>
+                <p className="text-sm font-semibold text-black">No factory food items added yet</p>
                 <p className="text-xs text-neutral-500 mt-1">
-                  Click "Add stock" to create your first factory purchase order.
+                  Click &ldquo;Add Food Item&rdquo; to create your first factory-produced item and its recipe.
                 </p>
               </div>
             ) : (
-              orders.map((po) => (
+              foodItems.map((item) => (
                 <div
-                  key={po.id}
-                  onMouseEnter={() => setHoveredPoId(po.id)}
-                  onMouseLeave={() => setHoveredPoId(null)}
-                  onClick={() => {
-                    setSelectedPo(po);
-                    setDetailModalOpen(true);
-                  }}
-                  className="p-4 cursor-pointer hover:bg-neutral-50/50 transition-colors"
+                  key={item.id}
+                  onClick={() => setSelectedItem(item)}
+                  className={`p-4 cursor-pointer transition-colors ${
+                    selectedItem?.id === item.id ? 'bg-neutral-50/80' : 'hover:bg-neutral-50/40'
+                  }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-neutral-50 border border-neutral-200 flex items-center justify-center text-black shrink-0">
-                        <ShoppingCart className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-black">{po.po_number}</span>
-                          <StatusBadge status={po.status} />
+                    <div className="flex items-start gap-3">
+                      {item.image_url ? (
+                        <img
+                          src={item.image_url}
+                          alt={item.name}
+                          className="w-10 h-10 rounded-lg object-cover border border-neutral-200 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-neutral-100 border border-neutral-200 flex items-center justify-center text-black shrink-0">
+                          <ChefHat className="w-4 h-4" />
                         </div>
-                        <div className="text-xs text-neutral-500 mt-0.5">
-                          Supplier: <strong className="text-black">{po.supplier_name}</strong> ·{' '}
-                          {po.items.length} item(s) · Expected: {po.expected_date || 'Immediate'}
+                      )}
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-bold text-black">{item.name}</span>
+                          <StatusBadge status={item.category || 'Factory Food'} />
+                        </div>
+                        <div className="text-xs text-neutral-500 mt-1">
+                          Recipe:{' '}
+                          {item.ingredients
+                            .map((ing) => `${ing.raw_material_name} (${ing.quantity} ${ing.unit})`)
+                            .join(', ')}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <div className="text-right">
+                    <div className="flex items-center gap-2.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <div className="text-right mr-1">
                         <div className="text-sm font-bold text-black">
-                          {formatCurrency(po.total_amount, po.currency)}
+                          {item.available_stock} {item.unit}
+                        </div>
+                        <div className="text-[11px] text-neutral-500">
+                          {formatCurrency(item.selling_price, item.currency)} / {item.unit}
                         </div>
                       </div>
-                      {(po.status === 'Ordered' || po.status === 'Draft') && (
-                        <>
-                          <button
-                            onClick={(e) => handleReceivePO(po, e)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-black text-white text-xs font-medium hover:bg-neutral-800"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Receive
-                          </button>
-                          <button
-                            onClick={(e) => handleCancelPO(po, e)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-medium text-black hover:bg-neutral-100"
-                            title="Cancel PO"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      )}
                       <button
-                        onClick={(e) => handleDeletePO(po, e)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-medium text-neutral-500 hover:text-black hover:bg-neutral-100"
-                        title="Delete PO"
+                        onClick={(e) => openProduceModal(item, e)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-black text-white text-xs font-medium hover:bg-neutral-800"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Play className="w-3.5 h-3.5" />
+                        Produce
+                      </button>
+                      <button
+                        onClick={(e) => openEditItem(item, e)}
+                        className="p-1.5 rounded-lg border border-neutral-200 text-neutral-500 hover:text-black hover:bg-white"
+                        title="Edit Food Item & Recipe"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={(e) => handleDeleteItem(item, e)}
+                        className="p-1.5 rounded-lg border border-neutral-200 text-neutral-500 hover:text-black hover:bg-white"
+                        title="Delete Food Item"
+                      >
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
-
-                  {hoveredPoId === po.id && po.items.length > 0 && (
-                    <div className="mt-3 pt-2.5 border-t border-dashed border-neutral-200 text-xs text-neutral-600 flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        Items:{' '}
-                        {po.items
-                          .map((it) => `${it.raw_material_name} (${it.purchase_qty} ${it.purchase_unit_name})`)
-                          .join(', ')}
-                      </span>
-                      <span className="text-black font-medium">Click for full breakdown →</span>
-                    </div>
-                  )}
                 </div>
               ))
             )}
@@ -413,339 +458,379 @@ export const InventoryPage: React.FC = () => {
         </div>
       </div>
 
-      {/* PO Detail Modal */}
+      {/* Add / Edit Food Item & Recipe Modal */}
       <Modal
-        open={detailModalOpen}
-        onClose={() => setDetailModalOpen(false)}
-        title={selectedPo ? `${selectedPo.po_number} — Order Details` : 'Order Details'}
-        subtitle={selectedPo ? `Supplier: ${selectedPo.supplier_name} · Status: ${selectedPo.status}` : undefined}
-        maxWidth="max-w-3xl"
+        open={itemModalOpen}
+        onClose={() => setItemModalOpen(false)}
+        title={editingId ? 'Edit Factory Food Item & Recipe' : 'Add Factory Food Item & Recipe'}
+        subtitle="Define the food item and select raw materials from your Raw Material database."
+        maxWidth="max-w-2xl"
       >
-        {selectedPo && (
-          <div className="space-y-4">
-            <div className="border border-neutral-200 rounded-xl overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500 uppercase">
-                  <tr>
-                    <th className="px-3 py-2.5">Raw Material</th>
-                    <th className="px-3 py-2.5">Purchase Qty</th>
-                    <th className="px-3 py-2.5">Converted Equivalent</th>
-                    <th className="px-3 py-2.5">Unit Price</th>
-                    <th className="px-3 py-2.5 text-right">Line Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
-                  {selectedPo.items.map((it, idx) => (
-                    <tr key={idx}>
-                      <td className="px-3 py-2.5 font-semibold text-black">{it.raw_material_name}</td>
-                      <td className="px-3 py-2.5">
-                        {it.purchase_qty} {it.purchase_unit_name}
-                      </td>
-                      <td className="px-3 py-2.5 text-neutral-600">
-                        {roundDec((it.purchase_qty || 0) * (it.conversion_qty || 1), 3)} {it.conversion_unit}
-                      </td>
-                      <td className="px-3 py-2.5">{formatCurrency(it.unit_price, selectedPo.currency)}</td>
-                      <td className="px-3 py-2.5 text-right font-semibold">
-                        {formatCurrency(it.line_total || 0, selectedPo.currency)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <form onSubmit={handleSaveItem} className="space-y-4">
+          {itemError && (
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-neutral-100 border border-neutral-300 text-xs text-black">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{itemError}</span>
             </div>
-          </div>
-        )}
-      </Modal>
+          )}
 
-      {/* Add Inventory Stock Modal (matches uploaded screenshot) */}
-      <Modal
-        open={showAddInventoryStock}
-        onClose={() => setShowAddInventoryStock(false)}
-        title="Add Inventory Stock"
-        subtitle="Pick a recipe, then record how many units to store and the selling price."
-        maxWidth="max-w-lg"
-      >
-        <form onSubmit={handleSaveInventoryStock} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-black mb-1.5">Recipe</label>
-            <div className="border border-neutral-200 rounded-xl overflow-hidden bg-white">
-              <div className="relative border-b border-neutral-200">
-                <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={recipeSearch}
-                  onChange={(e) => setRecipeSearch(e.target.value)}
-                  placeholder="Search recipes..."
-                  className="w-full pl-9 pr-3 py-2.5 text-sm focus:outline-none"
-                />
-              </div>
-              <div className="max-h-44 overflow-y-auto divide-y divide-neutral-200">
-                {filteredRecipes.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-neutral-500">
-                    No matching recipe.
-                  </div>
-                ) : (
-                  filteredRecipes.map((r) => {
-                    const isSelected = selectedRecipe?.id === r.id;
-                    return (
-                      <button
-                        type="button"
-                        key={r.id}
-                        onClick={() => setSelectedRecipe(r)}
-                        className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between text-xs transition-colors ${
-                          isSelected ? 'bg-black text-white' : 'hover:bg-neutral-50 text-black'
-                        }`}
-                      >
-                        <span className="font-semibold flex items-center gap-2">
-                          <ChefHat className="w-3.5 h-3.5" />
-                          {r.name}
-                        </span>
-                        <span className={isSelected ? 'text-neutral-200' : 'text-neutral-500'}>
-                          {r.ingredients.length} ingredients
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-black mb-1">Food Item Name *</label>
+              <input
+                type="text"
+                required
+                value={itemForm.name}
+                onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })}
+                placeholder="e.g. Burger Bun, Mayonnaise, Pizza Base"
+                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+              />
             </div>
-            <p className="text-xs text-neutral-500 mt-2">
-              Create a recipe first, then add inventory stock here.{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAddInventoryStock(false);
-                  setShowRecipeBuilder(true);
-                }}
-                className="font-semibold text-black underline hover:no-underline"
-              >
-                Open recipe builder
-              </button>
-            </p>
-          </div>
-
-          {selectedRecipe && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-              <div>
-                <label className="block text-xs font-semibold text-black mb-1">Units to Store *</label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0.1"
-                  required
-                  value={invUnits}
-                  onChange={(e) => setInvUnits(e.target.value)}
-                  placeholder="e.g. 10"
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-black mb-1">Selling Price</label>
+            <div>
+              <label className="block text-xs font-semibold text-black mb-1">Category</label>
+              <input
+                type="text"
+                value={itemForm.category}
+                onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })}
+                placeholder="e.g. Bakery, Sauces, Patties"
+                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-black mb-1">Output Unit *</label>
+              <input
+                type="text"
+                required
+                value={itemForm.unit}
+                onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })}
+                placeholder="e.g. Pieces, KG, L, Packet"
+                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-black mb-1">Cost Price</label>
+              <input
+                type="number"
+                step="any"
+                min="0"
+                value={itemForm.cost_price}
+                onChange={(e) => setItemForm({ ...itemForm, cost_price: e.target.value })}
+                placeholder="Auto from recipe or manual"
+                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-black mb-1">Selling Price (to Franchises)</label>
+              <div className="flex gap-2">
                 <input
                   type="number"
                   step="any"
                   min="0"
-                  value={invSellingPrice}
-                  onChange={(e) => setInvSellingPrice(e.target.value)}
-                  placeholder="e.g. 120.00"
+                  value={itemForm.selling_price}
+                  onChange={(e) => setItemForm({ ...itemForm, selling_price: e.target.value })}
+                  placeholder="0.00"
                   className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-black mb-1">Currency</label>
                 <select
-                  value={invCurrency}
-                  onChange={(e) => setInvCurrency(e.target.value as 'INR' | 'USD')}
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm bg-white"
+                  value={itemForm.currency}
+                  onChange={(e) => setItemForm({ ...itemForm, currency: e.target.value as 'INR' | 'USD' })}
+                  className="px-2.5 py-2 border border-neutral-200 rounded-lg text-sm bg-white"
                 >
-                  <option value="INR">INR (₹)</option>
-                  <option value="USD">USD ($)</option>
+                  <option value="INR">INR</option>
+                  <option value="USD">USD</option>
                 </select>
               </div>
             </div>
-          )}
+            <div>
+              <label className="block text-xs font-semibold text-black mb-1">Product Image (JPG, PNG, WebP)</label>
+              <div className="flex items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 px-3 py-2 border border-neutral-200 rounded-lg text-xs font-medium text-black hover:bg-neutral-50 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  {uploadingImage ? 'Uploading...' : 'Upload Photo'}
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingImage(true);
+                      try {
+                        const url = await api.uploadImage(file);
+                        setItemForm((f) => ({ ...f, image_url: url }));
+                      } finally {
+                        setUploadingImage(false);
+                      }
+                    }}
+                    className="hidden"
+                  />
+                </label>
+                {itemForm.image_url && (
+                  <img
+                    src={itemForm.image_url}
+                    alt=""
+                    className="w-9 h-9 rounded-lg object-cover border border-neutral-200"
+                  />
+                )}
+              </div>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-black mb-1">Description</label>
+              <input
+                type="text"
+                value={itemForm.notes}
+                onChange={(e) => setItemForm({ ...itemForm, notes: e.target.value })}
+                placeholder="Preparation or product notes"
+                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+              />
+            </div>
+          </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-neutral-200">
+          {/* Recipe Ingredients Section */}
+          <div className="border border-neutral-200 rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-xs font-bold uppercase text-black">
+                  Recipe Ingredients (Per 1 {itemForm.unit || 'Unit'})
+                </h4>
+                <p className="text-[11px] text-neutral-500">
+                  Select raw materials from your Raw Material database.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={addIngredientRow}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black text-white text-xs font-medium hover:bg-neutral-800"
+              >
+                <Plus className="w-3.5 h-3.5" /> + Add Ingredients
+              </button>
+            </div>
+
+            {ingredients.length === 0 ? (
+              <div className="p-4 text-center text-xs text-neutral-500 border border-dashed border-neutral-200 rounded-lg">
+                Click <strong>+ Add Ingredients</strong> to select raw materials for this recipe.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {ingredients.map((row, idx) => {
+                  const mat =
+                    row.raw_material_id !== ''
+                      ? materials.find((m) => m.id === Number(row.raw_material_id))
+                      : undefined;
+                  const compatUnits = mat
+                    ? getCompatibleConsumptionUnits(mat.conversion_unit)
+                    : (['G', 'KG', 'ML', 'L', 'Piece', 'Unit'] as ConsumptionUnit[]);
+
+                  return (
+                    <div key={idx} className="flex items-center gap-2">
+                      <select
+                        required
+                        value={row.raw_material_id}
+                        onChange={(e) => {
+                          const idVal = e.target.value ? Number(e.target.value) : '';
+                          const found = idVal ? materials.find((m) => m.id === idVal) : undefined;
+                          setIngredients((prev) =>
+                            prev.map((r, i) =>
+                              i === idx
+                                ? {
+                                    ...r,
+                                    raw_material_id: idVal,
+                                    unit: found ? found.consumption_unit : '',
+                                  }
+                                : r
+                            )
+                          );
+                        }}
+                        className="flex-1 px-2.5 py-2 border border-neutral-200 rounded-lg text-xs bg-white"
+                      >
+                        <option value="">Select Raw Material...</option>
+                        {materials.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name} ({m.display_primary})
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0.0001"
+                        required
+                        placeholder="Qty"
+                        value={row.quantity}
+                        onChange={(e) =>
+                          setIngredients((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, quantity: e.target.value } : r))
+                          )
+                        }
+                        className="w-24 px-2.5 py-2 border border-neutral-200 rounded-lg text-xs"
+                      />
+                      <select
+                        required
+                        value={row.unit}
+                        onChange={(e) =>
+                          setIngredients((prev) =>
+                            prev.map((r, i) =>
+                              i === idx ? { ...r, unit: e.target.value as ConsumptionUnit | '' } : r
+                            )
+                          )
+                        }
+                        className="px-2.5 py-2 border border-neutral-200 rounded-lg text-xs bg-white"
+                      >
+                        <option value="">Unit</option>
+                        {compatUnits.map((u) => (
+                          <option key={u} value={u}>
+                            {u}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setIngredients((prev) => prev.filter((_, i) => i !== idx))}
+                        className="p-1.5 text-neutral-400 hover:text-black"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+                <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-xs">
+                  <span className="text-neutral-500">Total Recipe Cost (per 1 {itemForm.unit || 'Unit'})</span>
+                  <strong className="text-black">
+                    {formatCurrency(
+                      ingredients.reduce((sum, r) => {
+                        if (r.raw_material_id === '' || !r.quantity) return sum;
+                        const m = materials.find((x) => x.id === Number(r.raw_material_id));
+                        if (!m) return sum;
+                        let factor = 1;
+                        if (r.unit === 'KG' && m.consumption_unit === 'G') factor = 1000;
+                        if (r.unit === 'G' && m.consumption_unit === 'KG') factor = 0.001;
+                        if (r.unit === 'L' && m.consumption_unit === 'ML') factor = 1000;
+                        if (r.unit === 'ML' && m.consumption_unit === 'L') factor = 0.001;
+                        return roundDec(sum + Number(r.quantity) * factor * m.cost_per_consumption_unit, 2);
+                      }, 0),
+                      itemForm.currency
+                    )}
+                  </strong>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-neutral-200">
             <button
               type="button"
-              onClick={() => setShowAddInventoryStock(false)}
+              onClick={() => setItemModalOpen(false)}
               className="px-4 py-2 text-sm border border-neutral-200 rounded-lg text-black hover:bg-neutral-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={!selectedRecipe}
-              className="px-5 py-2 text-sm bg-black text-white rounded-lg font-semibold hover:bg-neutral-800 disabled:opacity-40"
+              disabled={savingItem}
+              className="px-5 py-2 text-sm bg-black text-white rounded-lg font-medium hover:bg-neutral-800 disabled:opacity-60"
             >
-              Add Stock
+              {savingItem ? 'Saving...' : editingId ? 'Update Food Item' : 'Save Food Item'}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* Recipe Builder Modal (opened from "Open recipe builder") */}
-      <AddStockModal
-        open={showRecipeBuilder}
-        onClose={() => setShowRecipeBuilder(false)}
-        materials={materials}
-        initialMode="recipe"
-        onSuccess={loadAll}
-      />
-
-      {/* Create Purchase Order Modal */}
+      {/* Produce Food Item Modal (Calculates raw material consumption & deducts atomically) */}
       <Modal
-        open={showCreatePO}
-        onClose={() => setShowCreatePO(false)}
-        title="Add Stock via Purchase Order"
-        maxWidth="max-w-3xl"
+        open={produceOpen}
+        onClose={() => setProduceOpen(false)}
+        title={`Produce ${produceTarget?.name || ''}`}
+        subtitle="Enter production quantity. Required raw materials will be deducted and finished stock will sync to Inventory Trader."
+        maxWidth="max-w-2xl"
       >
-        <form onSubmit={handleCreatePO} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-black mb-1">Supplier</label>
-              <select
-                value={poForm.supplier_id}
-                onChange={(e) => setPoForm({ ...poForm, supplier_id: e.target.value })}
-                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm bg-white"
-              >
-                {suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-black mb-1">Expected Date</label>
-              <input
-                type="date"
-                value={poForm.expected_date}
-                onChange={(e) => setPoForm({ ...poForm, expected_date: e.target.value })}
-                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-black mb-1">Currency</label>
-              <select
-                value={poForm.currency}
-                onChange={(e) => setPoForm({ ...poForm, currency: e.target.value as 'INR' | 'USD' })}
-                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm bg-white"
-              >
-                <option value="INR">INR (₹)</option>
-                <option value="USD">USD ($)</option>
-              </select>
-            </div>
-          </div>
+        {produceTarget && (
+          <form onSubmit={handleProduceSubmit} className="space-y-4">
+            {produceError && (
+              <div className="flex items-center gap-2 p-3 rounded-lg bg-neutral-100 border border-neutral-300 text-xs text-black">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{produceError}</span>
+              </div>
+            )}
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase text-black">Order Items</span>
-              <button
-                type="button"
-                onClick={() =>
-                  materials[0] &&
-                  setPoItems([
-                    ...poItems,
-                    {
-                      raw_material_id: materials[0].id,
-                      purchase_qty: 1,
-                      unit_price: materials[0].avg_purchase_price,
-                    },
-                  ])
-                }
-                className="text-xs font-medium text-black hover:underline"
-              >
-                + Add Line Item
-              </button>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-black mb-1">
+                  Production Quantity ({produceTarget.unit}) *
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0.001"
+                  required
+                  value={produceQty}
+                  onChange={(e) => setProduceQty(e.target.value)}
+                  placeholder={`e.g. 100 ${produceTarget.unit}`}
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-black mb-1">Production Date</label>
+                <input
+                  type="date"
+                  value={produceDate}
+                  onChange={(e) => setProduceDate(e.target.value)}
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-black mb-1">Production Notes</label>
+                <input
+                  type="text"
+                  value={produceNotes}
+                  onChange={(e) => setProduceNotes(e.target.value)}
+                  placeholder="Optional batch note"
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+                />
+              </div>
             </div>
+
+            {/* Live Required Raw Material Calculation Table */}
             <div className="border border-neutral-200 rounded-xl overflow-hidden">
+              <div className="px-3.5 py-2.5 bg-neutral-50 border-b border-neutral-200 text-xs font-bold uppercase text-black">
+                Total Raw Material Consumption Required
+              </div>
               <table className="w-full text-left text-xs">
-                <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500 uppercase">
+                <thead className="border-b border-neutral-200 text-neutral-500 uppercase">
                   <tr>
-                    <th className="px-3 py-2">Material</th>
-                    <th className="px-3 py-2">Qty (Purchase Unit)</th>
-                    <th className="px-3 py-2">Unit Price</th>
-                    <th className="px-3 py-2">Equivalent</th>
-                    <th className="px-3 py-2 w-8"></th>
+                    <th className="px-3 py-2">Ingredient</th>
+                    <th className="px-3 py-2">Available</th>
+                    <th className="px-3 py-2">Used Stock</th>
+                    <th className="px-3 py-2">Remaining</th>
+                    <th className="px-3 py-2">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
-                  {poItems.map((it, idx) => {
-                    const mat = materials.find((m) => m.id === it.raw_material_id);
+                <tbody className="divide-y divide-neutral-200">
+                  {produceTarget.ingredients.map((ing, idx) => {
+                    const totalReq = roundDec(ing.quantity * produceQtyNum, 3);
+                    const avail = ing.available_in_unit ?? 0;
+                    const remaining = roundDec(avail - totalReq, 3);
+                    const ok = avail + 1e-9 >= totalReq;
                     return (
                       <tr key={idx}>
+                        <td className="px-3 py-2 font-semibold text-black">{ing.raw_material_name}</td>
                         <td className="px-3 py-2">
-                          <select
-                            value={it.raw_material_id}
-                            onChange={(e) => {
-                              const m = materials.find((x) => x.id === Number(e.target.value));
-                              setPoItems((prev) =>
-                                prev.map((r, i) =>
-                                  i === idx
-                                    ? {
-                                        ...r,
-                                        raw_material_id: Number(e.target.value),
-                                        unit_price: m ? m.avg_purchase_price : r.unit_price,
-                                      }
-                                    : r
-                                )
-                              );
-                            }}
-                            className="w-full px-2 py-1.5 border border-neutral-200 rounded bg-white"
-                          >
-                            {materials.map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.name} ({m.purchase_unit_name})
-                              </option>
-                            ))}
-                          </select>
+                          {avail.toLocaleString()} {ing.unit}
+                        </td>
+                        <td className="px-3 py-2 font-bold text-black">
+                          {totalReq} {ing.unit}
+                        </td>
+                        <td className="px-3 py-2 font-semibold">
+                          {remaining.toLocaleString()} {ing.unit}
                         </td>
                         <td className="px-3 py-2">
-                          <input
-                            type="number"
-                            step="any"
-                            min="0.1"
-                            value={it.purchase_qty}
-                            onChange={(e) =>
-                              setPoItems((prev) =>
-                                prev.map((r, i) =>
-                                  i === idx ? { ...r, purchase_qty: Number(e.target.value) } : r
-                                )
-                              )
-                            }
-                            className="w-24 px-2 py-1.5 border border-neutral-200 rounded"
-                          />
-                        </td>
-                        <td className="px-3 py-2">
-                          <input
-                            type="number"
-                            step="any"
-                            min="0"
-                            value={it.unit_price}
-                            onChange={(e) =>
-                              setPoItems((prev) =>
-                                prev.map((r, i) =>
-                                  i === idx ? { ...r, unit_price: Number(e.target.value) } : r
-                                )
-                              )
-                            }
-                            className="w-28 px-2 py-1.5 border border-neutral-200 rounded"
-                          />
-                        </td>
-                        <td className="px-3 py-2 text-neutral-600">
-                          {mat
-                            ? `${roundDec(it.purchase_qty * mat.conversion_qty, 3)} ${mat.conversion_unit}`
-                            : '—'}
-                        </td>
-                        <td className="px-3 py-2">
-                          <button
-                            type="button"
-                            onClick={() => setPoItems((prev) => prev.filter((_, i) => i !== idx))}
-                            className="text-neutral-400 hover:text-black"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {ok ? (
+                            <span className="inline-flex items-center gap-1 text-black font-medium">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Sufficient
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-black font-bold">
+                              <AlertTriangle className="w-3.5 h-3.5" /> Shortage
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -753,21 +838,25 @@ export const InventoryPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
-          </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowCreatePO(false)}
-              className="px-4 py-2 text-sm border border-neutral-200 rounded-lg"
-            >
-              Cancel
-            </button>
-            <button type="submit" className="px-5 py-2 text-sm bg-black text-white rounded-lg font-semibold">
-              Create Purchase Order
-            </button>
-          </div>
-        </form>
+            <div className="flex justify-end gap-2 pt-2 border-t border-neutral-200">
+              <button
+                type="button"
+                onClick={() => setProduceOpen(false)}
+                className="px-4 py-2 text-sm border border-neutral-200 rounded-lg text-black hover:bg-neutral-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={producing}
+                className="px-5 py-2 text-sm bg-black text-white rounded-lg font-medium hover:bg-neutral-800 disabled:opacity-60"
+              >
+                {producing ? 'Producing...' : 'Confirm Production'}
+              </button>
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

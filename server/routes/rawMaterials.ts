@@ -99,6 +99,10 @@ router.post('/', (req, res) => {
     }
 
     const eq = calculatePurchaseEquivalent(purchaseQty, config);
+    const explicitStockInput =
+      b.stock_quantity !== undefined && b.stock_quantity !== '' && Number(b.stock_quantity) >= 0
+        ? convertUnit(Number(b.stock_quantity), config.conversionUnit, getMaterialBaseUnit(config.conversionUnit), config.densityGPerMl)
+        : eq.baseUnitQty;
     const minStockInput = Number(b.min_stock_level || 0);
     const minStockUnit = b.min_stock_unit || config.conversionUnit;
     const baseUnit = getMaterialBaseUnit(config.conversionUnit);
@@ -121,10 +125,10 @@ router.post('/', (req, res) => {
         `INSERT INTO raw_materials (
           name, description, image_url, category_id, supplier_id, status,
           purchase_unit_name, purchase_quantity_default, conversion_qty, conversion_unit,
-          consumption_unit, display_mode, display_unit, display_pack_name, display_pack_qty,
+          consumption_unit, sales_unit, production_info, display_mode, display_unit, display_pack_name, display_pack_qty,
           density_g_per_ml, current_stock_base, min_stock_base,
           avg_purchase_price, currency, active_hours
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         String(b.name).trim(),
@@ -138,12 +142,14 @@ router.post('/', (req, res) => {
         config.conversionQty,
         config.conversionUnit,
         config.consumptionUnit,
+        String(b.sales_unit || config.consumptionUnit),
+        String(b.production_info || ''),
         config.displayMode,
         config.displayUnit,
         config.displayPackName,
         config.displayPackQty,
         config.densityGPerMl,
-        eq.baseUnitQty,
+        explicitStockInput,
         minStockBase,
         avgPrice,
         currency,

@@ -133,4 +133,113 @@ export const api = {
   getStockReport: () => request<import('../types').RawMaterial[]>('/api/reports/stock'),
   getConsumptionReport: () => request<import('../types').StockTransaction[]>('/api/reports/consumption'),
   getLowStockReport: () => request<import('../types').RawMaterial[]>('/api/reports/low-stock'),
+  getFactoryProductionReport: () =>
+    request<import('../types').FactoryProductionLog[]>('/api/reports/factory-production'),
+
+  // Factory Food Items (Inventory Production & Recipes)
+  getFactoryItems: () => request<import('../types').FactoryFoodItem[]>('/api/factory-items'),
+  createFactoryItem: (payload: any) =>
+    request<import('../types').FactoryFoodItem>('/api/factory-items', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateFactoryItem: (id: number, payload: any) =>
+    request<import('../types').FactoryFoodItem>(`/api/factory-items/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteFactoryItem: (id: number) =>
+    request<{ deleted: boolean }>(`/api/factory-items/${id}`, { method: 'DELETE' }),
+  produceFactoryItem: (
+    id: number,
+    payload: { quantity_produced: number; production_date?: string; notes?: string }
+  ) =>
+    request<import('../types').FactoryFoodItem>(`/api/factory-items/${id}/produce`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // Inventory Trader & Franchise Purchases
+  getTraderDashboard: () => request<any>('/api/trader/dashboard'),
+  getTraderProducts: (params?: {
+    type?: string;
+    category?: string;
+    search?: string;
+    onlyAvailable?: boolean;
+    sort?: string;
+  }) => {
+    const q = new URLSearchParams();
+    if (params?.type) q.set('type', params.type);
+    if (params?.category) q.set('category', params.category);
+    if (params?.search) q.set('search', params.search);
+    if (params?.onlyAvailable) q.set('onlyAvailable', 'true');
+    if (params?.sort) q.set('sort', params.sort);
+    return request<import('../types').TraderProduct[]>(`/api/trader/products?${q.toString()}`);
+  },
+  createTraderProduct: (payload: any) =>
+    request<import('../types').TraderProduct>('/api/trader/products', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateTraderProduct: (id: number, payload: any) =>
+    request<import('../types').TraderProduct>(`/api/trader/products/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  addTraderProductStock: (id: number, payload: { quantity: number; notes?: string }) =>
+    request<import('../types').TraderProduct>(`/api/trader/products/${id}/add-stock`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteTraderProduct: (id: number) =>
+    request<{ deleted: boolean }>(`/api/trader/products/${id}`, { method: 'DELETE' }),
+
+  getFranchises: () => request<import('../types').FranchiseOutlet[]>('/api/trader/franchises'),
+  createFranchise: (payload: { name: string; city?: string; manager?: string }) =>
+    request<import('../types').FranchiseOutlet>('/api/trader/franchises', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteFranchise: (id: number) =>
+    request<{ deleted: boolean }>(`/api/trader/franchises/${id}`, { method: 'DELETE' }),
+
+  getFranchisePurchases: (params?: {
+    franchiseId?: number;
+    productId?: number;
+    category?: string;
+    startDate?: string;
+    endDate?: string;
+  }) => {
+    const q = new URLSearchParams();
+    if (params?.franchiseId) q.set('franchiseId', String(params.franchiseId));
+    if (params?.productId) q.set('productId', String(params.productId));
+    if (params?.category) q.set('category', params.category);
+    if (params?.startDate) q.set('startDate', params.startDate);
+    if (params?.endDate) q.set('endDate', params.endDate);
+    return request<import('../types').FranchisePurchase[]>(`/api/trader/purchases?${q.toString()}`);
+  },
+  checkoutFranchiseCart: (payload: {
+    franchise_id: number;
+    items: { trader_product_id: number; quantity: number; unit_price?: number }[];
+    purchase_date?: string;
+    created_by?: string;
+    notes?: string;
+  }) =>
+    request<{ purchases: import('../types').FranchisePurchase[] }>('/api/trader/purchases/checkout', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createFranchisePurchase: (payload: {
+    franchise_id: number;
+    trader_product_id: number;
+    quantity: number;
+    unit_price?: number;
+    purchase_date?: string;
+    notes?: string;
+  }) =>
+    request<import('../types').FranchisePurchase>('/api/trader/purchases', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getTraderMovements: () => request<import('../types').ProductStockMovement[]>('/api/trader/movements'),
 };

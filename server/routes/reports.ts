@@ -26,6 +26,33 @@ router.get('/dashboard', (_req, res) => {
     ).cnt;
     const recipesCount = (db.prepare('SELECT COUNT(*) as cnt FROM recipes').get() as { cnt: number }).cnt;
     const suppliersCount = (db.prepare('SELECT COUNT(*) as cnt FROM suppliers').get() as { cnt: number }).cnt;
+    const factoryItemsCount = (
+      db.prepare('SELECT COUNT(*) as cnt FROM factory_food_items').get() as { cnt: number }
+    ).cnt;
+    const directTradingCount = (
+      db.prepare("SELECT COUNT(*) as cnt FROM trader_products WHERE item_type = 'DIRECT'").get() as {
+        cnt: number;
+      }
+    ).cnt;
+    const totalFinishedGoods = roundPrecision(
+      (
+        db.prepare('SELECT COALESCE(SUM(available_stock), 0) as s FROM trader_products').get() as {
+          s: number;
+        }
+      ).s,
+      2
+    );
+    const totalFranchisePurchases = (
+      db.prepare('SELECT COUNT(*) as cnt FROM franchise_purchases').get() as { cnt: number }
+    ).cnt;
+    const totalFranchiseSalesAmount = roundPrecision(
+      (
+        db.prepare('SELECT COALESCE(SUM(total_amount), 0) as s FROM franchise_purchases').get() as {
+          s: number;
+        }
+      ).s,
+      2
+    );
 
     const recentTransactions = db
       .prepare(
@@ -47,6 +74,11 @@ router.get('/dashboard', (_req, res) => {
         open_purchase_orders: openPOs,
         total_recipes: recipesCount,
         total_suppliers: suppliersCount,
+        total_factory_items: factoryItemsCount,
+        total_direct_trading_items: directTradingCount,
+        total_finished_goods: totalFinishedGoods,
+        total_franchise_purchases: totalFranchisePurchases,
+        total_franchise_sales_amount: totalFranchiseSalesAmount,
       },
       low_stock_materials: lowStockMaterials,
       recent_transactions: recentTransactions,
@@ -117,6 +149,18 @@ router.get('/consumption', (_req, res) => {
 router.get('/low-stock', (_req, res) => {
   const materials = getAllEnrichedMaterials().filter((m) => m.is_low_stock);
   res.json(materials);
+});
+
+router.get('/factory-production', (_req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT fpl.*, ffi.name as food_item_name, ffi.unit, ffi.category
+       FROM factory_production_logs fpl
+       JOIN factory_food_items ffi ON fpl.food_item_id = ffi.id
+       ORDER BY fpl.produced_at DESC, fpl.id DESC`
+    )
+    .all();
+  res.json(rows);
 });
 
 export default router;

@@ -1,21 +1,37 @@
 import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Package, Boxes, ChefHat, Menu, X } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Package,
+  Boxes,
+  Store,
+  FileBarChart2,
+  Menu,
+  X,
+  Shield,
+} from 'lucide-react';
+import { useRole, UserRole } from './RoleContext';
 
 interface NavItem {
   label: string;
   to: string;
   icon: React.ReactNode;
+  roles: UserRole[];
 }
 
-const INVENTORY_SUPPLY_ITEMS: NavItem[] = [
-  { label: 'Raw Material', to: '/raw-materials', icon: <Package className="w-4 h-4" /> },
-  { label: 'Inventory of Factory', to: '/inventory', icon: <Boxes className="w-4 h-4" /> },
-  { label: 'Recipe Management', to: '/recipes', icon: <ChefHat className="w-4 h-4" /> },
+const NAV_ITEMS: NavItem[] = [
+  { label: 'Dashboard', to: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" />, roles: ['Admin'] },
+  { label: 'Raw Material', to: '/raw-materials', icon: <Package className="w-4 h-4" />, roles: ['Admin', 'Factory Staff'] },
+  { label: 'Inventory', to: '/inventory', icon: <Boxes className="w-4 h-4" />, roles: ['Admin', 'Factory Staff'] },
+  { label: 'Inventory Trader', to: '/inventory-trader', icon: <Store className="w-4 h-4" />, roles: ['Admin', 'Factory Staff', 'Franchise'] },
+  { label: 'Reports', to: '/reports', icon: <FileBarChart2 className="w-4 h-4" />, roles: ['Admin', 'Factory Staff'] },
 ];
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { role, setRole } = useRole();
+
+  const visibleNav = NAV_ITEMS.filter((item) => item.roles.includes(role));
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-black text-white select-none border-r border-neutral-800">
@@ -39,27 +55,42 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </button>
       </div>
 
+      {/* Role Switcher */}
+      <div className="px-4 py-3 border-b border-neutral-800">
+        <label className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 flex items-center gap-1.5 mb-1.5">
+          <Shield className="w-3 h-3" />
+          Access Role
+        </label>
+        <select
+          value={role}
+          onChange={(e) => setRole(e.target.value as UserRole)}
+          className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-700 text-xs font-medium text-white focus:outline-none"
+        >
+          <option value="Admin">Admin</option>
+          <option value="Factory Staff">Factory Staff</option>
+          <option value="Franchise">Franchise</option>
+        </select>
+      </div>
+
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-1">
-        <div className="space-y-1">
-          {INVENTORY_SUPPLY_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) =>
-                `flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors ${
-                  isActive
-                    ? 'bg-white text-black font-semibold'
-                    : 'text-neutral-300 hover:bg-neutral-900 hover:text-white'
-                }`
-              }
-            >
-              {item.icon}
-              <span className="truncate">{item.label}</span>
-            </NavLink>
-          ))}
-        </div>
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        {visibleNav.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            onClick={() => setMobileOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                isActive
+                  ? 'bg-white text-black font-semibold'
+                  : 'text-neutral-300 hover:bg-neutral-900 hover:text-white'
+              }`
+            }
+          >
+            {item.icon}
+            <span className="truncate">{item.label}</span>
+          </NavLink>
+        ))}
       </nav>
     </div>
   );

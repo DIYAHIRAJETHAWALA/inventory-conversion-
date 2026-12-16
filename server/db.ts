@@ -171,11 +171,91 @@ export function initDatabase(): void {
     CREATE TABLE IF NOT EXISTS franchise_outlets (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
-      city TEXT NOT NULL,
-      manager TEXT NOT NULL,
+      city TEXT NOT NULL DEFAULT '',
+      manager TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'Active',
       daily_orders INTEGER NOT NULL DEFAULT 0,
       stock_health INTEGER NOT NULL DEFAULT 100
+    );
+
+    CREATE TABLE IF NOT EXISTS factory_food_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      category TEXT DEFAULT 'Factory Food',
+      image_url TEXT DEFAULT '',
+      unit TEXT NOT NULL DEFAULT 'Pieces',
+      available_stock REAL NOT NULL DEFAULT 0,
+      cost_price REAL NOT NULL DEFAULT 0,
+      selling_price REAL NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'INR',
+      notes TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Active',
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS factory_food_ingredients (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      food_item_id INTEGER NOT NULL REFERENCES factory_food_items(id) ON DELETE CASCADE,
+      raw_material_id INTEGER NOT NULL REFERENCES raw_materials(id) ON DELETE CASCADE,
+      quantity REAL NOT NULL,
+      unit TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS factory_production_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      food_item_id INTEGER NOT NULL REFERENCES factory_food_items(id) ON DELETE CASCADE,
+      quantity_produced REAL NOT NULL,
+      notes TEXT DEFAULT '',
+      produced_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS trader_products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      item_type TEXT NOT NULL DEFAULT 'DIRECT', -- DIRECT | FACTORY
+      factory_food_item_id INTEGER UNIQUE REFERENCES factory_food_items(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      category TEXT DEFAULT '',
+      image_url TEXT DEFAULT '',
+      purchase_unit TEXT DEFAULT '',
+      sales_unit TEXT NOT NULL DEFAULT 'Pieces',
+      purchase_price REAL NOT NULL DEFAULT 0,
+      selling_price REAL NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'INR',
+      opening_stock REAL NOT NULL DEFAULT 0,
+      available_stock REAL NOT NULL DEFAULT 0,
+      supplier_name TEXT DEFAULT '',
+      description TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Active',
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS franchise_purchases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      franchise_id INTEGER NOT NULL REFERENCES franchise_outlets(id) ON DELETE CASCADE,
+      trader_product_id INTEGER NOT NULL REFERENCES trader_products(id) ON DELETE CASCADE,
+      quantity REAL NOT NULL,
+      unit TEXT NOT NULL,
+      unit_price REAL NOT NULL,
+      total_amount REAL NOT NULL,
+      remaining_stock REAL NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'INR',
+      order_status TEXT NOT NULL DEFAULT 'Completed',
+      purchase_date TEXT NOT NULL DEFAULT (datetime('now')),
+      created_by TEXT DEFAULT 'System',
+      notes TEXT DEFAULT ''
+    );
+
+    CREATE TABLE IF NOT EXISTS product_stock_movements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      trader_product_id INTEGER NOT NULL REFERENCES trader_products(id) ON DELETE CASCADE,
+      movement_type TEXT NOT NULL, -- PRODUCTION | DIRECT_STOCK_IN | FRANCHISE_SALE | ADJUSTMENT
+      quantity_delta REAL NOT NULL,
+      balance_after REAL NOT NULL,
+      reference TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now'))
     );
   `);
 
@@ -193,6 +273,33 @@ export function initDatabase(): void {
     db.exec('ALTER TABLE raw_materials ADD COLUMN display_pack_qty REAL DEFAULT NULL;');
   } catch {
     // column already exists
+  }
+  try {
+    db.exec("ALTER TABLE raw_materials ADD COLUMN production_info TEXT DEFAULT '';");
+  } catch {
+    // column already exists
+  }
+  try {
+    db.exec("ALTER TABLE raw_materials ADD COLUMN sales_unit TEXT DEFAULT '';");
+  } catch {
+    // column already exists
+  }
+
+  const safeAlters = [
+    "ALTER TABLE factory_food_items ADD COLUMN image_url TEXT DEFAULT '';",
+    'ALTER TABLE factory_food_items ADD COLUMN cost_price REAL NOT NULL DEFAULT 0;',
+    "ALTER TABLE trader_products ADD COLUMN image_url TEXT DEFAULT '';",
+    'ALTER TABLE trader_products ADD COLUMN opening_stock REAL NOT NULL DEFAULT 0;',
+    "ALTER TABLE trader_products ADD COLUMN description TEXT DEFAULT '';",
+    "ALTER TABLE franchise_purchases ADD COLUMN order_status TEXT NOT NULL DEFAULT 'Completed';",
+    "ALTER TABLE franchise_purchases ADD COLUMN created_by TEXT DEFAULT 'System';",
+  ];
+  for (const sql of safeAlters) {
+    try {
+      db.exec(sql);
+    } catch {
+      // already exists
+    }
   }
 
   seedInitialData();

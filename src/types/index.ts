@@ -199,3 +199,100 @@ export interface FranchiseOutlet {
   daily_orders: number;
   stock_health: number;
 }
+
+export interface FactoryFoodIngredient {
+  id?: number;
+  food_item_id?: number;
+  raw_material_id: number;
+  raw_material_name?: string;
+  quantity: number;
+  unit: ConsumptionUnit;
+  available_in_unit?: number;
+  cost_per_unit?: number;
+  estimated_cost?: number;
+  raw_material_display?: string;
+}
+
+export interface FactoryProductionLog {
+  id: number;
+  food_item_id: number;
+  food_item_name?: string;
+  unit?: string;
+  category?: string;
+  quantity_produced: number;
+  notes: string;
+  produced_at: string;
+}
+
+export interface FactoryFoodItem {
+  id: number;
+  name: string;
+  category: string;
+  image_url: string;
+  unit: string;
+  available_stock: number;
+  cost_price: number;
+  selling_price: number;
+  total_recipe_cost?: number;
+  currency: 'INR' | 'USD';
+  notes: string;
+  status: 'Active' | 'Inactive';
+  ingredients: FactoryFoodIngredient[];
+  production_logs: FactoryProductionLog[];
+  created_at: string;
+}
+
+export interface TraderProduct {
+  id: number;
+  item_type: 'DIRECT' | 'FACTORY';
+  factory_food_item_id: number | null;
+  name: string;
+  category: string;
+  image_url: string;
+  purchase_unit: string;
+  sales_unit: string;
+  purchase_price: number;
+  selling_price: number;
+  currency: 'INR' | 'USD';
+  opening_stock: number;
+  available_stock: number;
+  supplier_name: string;
+  description: string;
+  status: 'Active' | 'Inactive';
+  created_at: string;
+}
+
+export interface FranchisePurchase {
+  id: number;
+  franchise_id: number;
+  franchise_name?: string;
+  franchise_city?: string;
+  trader_product_id: number;
+  product_name?: string;
+  product_category?: string;
+  item_type?: 'DIRECT' | 'FACTORY';
+  quantity: number;
+  unit: string;
+  unit_price: number;
+  total_amount: number;
+  remaining_stock: number;
+  currency: 'INR' | 'USD';
+  order_status: string;
+  purchase_date: string;
+  created_by: string;
+  notes: string;
+}
+
+export interface ProductStockMovement {
+  id: number;
+  trader_product_id: number;
+  product_name?: string;
+  item_type?: 'DIRECT' | 'FACTORY';
+  sales_unit?: string;
+  movement_type: 'PRODUCTION' | 'DIRECT_STOCK_IN' | 'FRANCHISE_SALE' | 'ADJUSTMENT';
+  quantity_delta: number;
+  balance_after: number;
+  reference: string;
+  notes: string;
+  created_at: string;
+}

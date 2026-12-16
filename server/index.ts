@@ -10,6 +10,8 @@ import purchaseOrdersRouter from './routes/purchaseOrders.ts';
 import suppliersRouter from './routes/suppliers.ts';
 import masterDataRouter from './routes/masterData.ts';
 import reportsRouter from './routes/reports.ts';
+import factoryInventoryRouter from './routes/factoryInventory.ts';
+import traderRouter from './routes/trader.ts';
 
 initDatabase();
 
@@ -64,6 +66,8 @@ app.use('/api/purchase-orders', purchaseOrdersRouter);
 app.use('/api/suppliers', suppliersRouter);
 app.use('/api/master', masterDataRouter);
 app.use('/api/reports', reportsRouter);
+app.use('/api/factory-items', factoryInventoryRouter);
+app.use('/api/trader', traderRouter);
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, timestamp: new Date().toISOString() });
