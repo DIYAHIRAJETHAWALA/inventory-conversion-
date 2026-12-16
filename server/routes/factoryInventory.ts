@@ -71,6 +71,32 @@ router.get('/', (_req, res) => {
   }
 });
 
+function resolveOrCreateFactoryMaterial(ing: any): number {
+  if (ing.raw_material_id) {
+    return Number(ing.raw_material_id);
+  }
+  const customName = String(ing.custom_name || '').trim();
+  if (!customName) {
+    throw new UnitConversionError('Each ingredient must have a raw material or custom ingredient name.');
+  }
+  const existing = db
+    .prepare('SELECT id FROM raw_materials WHERE LOWER(name) = LOWER(?)')
+    .get(customName) as { id: number } | undefined;
+  if (existing) return existing.id;
+
+  const unit = String(ing.unit || 'G');
+  const res = db
+    .prepare(
+      `INSERT INTO raw_materials (
+        name, description, status, purchase_unit_name, purchase_quantity_default,
+        conversion_qty, conversion_unit, consumption_unit, sales_unit, display_mode,
+        current_stock_base, min_stock_base, avg_purchase_price, currency
+      ) VALUES (?, 'Added from factory recipe', 'Active', ?, 1, 1, ?, ?, ?, 'BASE_ONLY', 0, 0, 0, 'INR')`
+    )
+    .run(customName, unit, unit, unit, unit);
+  return Number(res.lastInsertRowid);
+}
+
 router.post('/', (req, res) => {
   try {
     const { name, category, image_url, unit, cost_price, selling_price, currency, notes, ingredients } = req.body;
@@ -81,17 +107,23 @@ router.post('/', (req, res) => {
       return res.status(400).json({ error: 'At least one recipe ingredient is required.' });
     }
 
-    // Validate all ingredients against existing raw materials
-    for (const ing of ingredients) {
-      const mat = getEnrichedMaterialById(Number(ing.raw_material_id));
+    // Resolve & validate all ingredients
+    const resolvedIngredients = ingredients.map((ing: any) => {
+      const matId = resolveOrCreateFactoryMaterial(ing);
+      const mat = getEnrichedMaterialById(matId);
       if (!mat) {
-        return res.status(400).json({ error: `Raw material #${ing.raw_material_id} not found.` });
+        throw new Error(`Raw material #${matId} not found.`);
       }
       if (!Number(ing.quantity) || Number(ing.quantity) <= 0) {
-        return res.status(400).json({ error: `Ingredient "${mat.name}" quantity must be > 0.` });
+        throw new Error(`Ingredient "${mat.name}" quantity must be > 0.`);
       }
       convertUnit(Number(ing.quantity), String(ing.unit), mat.base_unit, mat.density_g_per_ml);
-    }
+      return {
+        raw_material_id: matId,
+        quantity: Number(ing.quantity),
+        unit: String(ing.unit),
+      };
+    });
 
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -115,8 +147,8 @@ router.post('/', (req, res) => {
       const insertIng = db.prepare(
         'INSERT INTO factory_food_ingredients (food_item_id, raw_material_id, quantity, unit) VALUES (?, ?, ?, ?)'
       );
-      for (const ing of ingredients) {
-        insertIng.run(foodItemId, Number(ing.raw_material_id), Number(ing.quantity), String(ing.unit));
+      for (const ing of resolvedIngredients) {
+        insertIng.run(foodItemId, ing.raw_material_id, ing.quantity, ing.unit);
       }
 
       // IMPORTANT: Do NOT insert into trader_products yet!
@@ -152,11 +184,17 @@ router.put('/:id', (req, res) => {
       return res.status(400).json({ error: 'At least one recipe ingredient is required.' });
     }
 
-    for (const ing of ingredients) {
-      const mat = getEnrichedMaterialById(Number(ing.raw_material_id));
-      if (!mat) return res.status(400).json({ error: `Raw material #${ing.raw_material_id} not found.` });
+    const resolvedIngredients = ingredients.map((ing: any) => {
+      const matId = resolveOrCreateFactoryMaterial(ing);
+      const mat = getEnrichedMaterialById(matId);
+      if (!mat) throw new Error(`Raw material #${matId} not found.`);
       convertUnit(Number(ing.quantity), String(ing.unit), mat.base_unit, mat.density_g_per_ml);
-    }
+      return {
+        raw_material_id: matId,
+        quantity: Number(ing.quantity),
+        unit: String(ing.unit),
+      };
+    });
 
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -179,8 +217,8 @@ router.put('/:id', (req, res) => {
       const insertIng = db.prepare(
         'INSERT INTO factory_food_ingredients (food_item_id, raw_material_id, quantity, unit) VALUES (?, ?, ?, ?)'
       );
-      for (const ing of ingredients) {
-        insertIng.run(id, Number(ing.raw_material_id), Number(ing.quantity), String(ing.unit));
+      for (const ing of resolvedIngredients) {
+        insertIng.run(id, ing.raw_material_id, ing.quantity, ing.unit);
       }
 
       db.prepare(

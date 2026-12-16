@@ -21,6 +21,7 @@ import { NotificationBell } from '../components/NotificationBell';
 
 interface DraftFoodIngredient {
   raw_material_id: number | '';
+  custom_name: string;
   quantity: string;
   unit: ConsumptionUnit | '';
 }
@@ -107,6 +108,7 @@ export const InventoryPage: React.FC = () => {
     setIngredients(
       item.ingredients.map((ing) => ({
         raw_material_id: ing.raw_material_id,
+        custom_name: ing.raw_material_name || '',
         quantity: String(ing.quantity),
         unit: ing.unit,
       }))
@@ -115,12 +117,8 @@ export const InventoryPage: React.FC = () => {
   };
 
   const addIngredientRow = () => {
-    if (materials.length === 0) {
-      setItemError('Please add raw materials on the Raw Material page first.');
-      return;
-    }
     setItemError('');
-    setIngredients((prev) => [...prev, { raw_material_id: '', quantity: '', unit: '' }]);
+    setIngredients((prev) => [...prev, { raw_material_id: '', custom_name: '', quantity: '', unit: '' }]);
   };
 
   const handleSaveItem = async (e: React.FormEvent) => {
@@ -129,9 +127,15 @@ export const InventoryPage: React.FC = () => {
     setSavingItem(true);
     try {
       const validIngs = ingredients
-        .filter((r) => r.raw_material_id !== '' && Number(r.quantity) > 0 && r.unit !== '')
+        .filter(
+          (r) =>
+            (r.raw_material_id !== '' || r.custom_name.trim() !== '') &&
+            Number(r.quantity) > 0 &&
+            r.unit !== ''
+        )
         .map((r) => ({
-          raw_material_id: Number(r.raw_material_id),
+          raw_material_id: r.raw_material_id !== '' ? Number(r.raw_material_id) : null,
+          custom_name: r.custom_name.trim(),
           quantity: Number(r.quantity),
           unit: r.unit,
         }));
@@ -622,33 +626,32 @@ export const InventoryPage: React.FC = () => {
 
                   return (
                     <div key={idx} className="flex items-center gap-2">
-                      <select
+                      <input
+                        type="text"
                         required
-                        value={row.raw_material_id}
+                        list="factory-raw-material-list"
+                        value={row.custom_name}
                         onChange={(e) => {
-                          const idVal = e.target.value ? Number(e.target.value) : '';
-                          const found = idVal ? materials.find((m) => m.id === idVal) : undefined;
+                          const typed = e.target.value;
+                          const matched = materials.find(
+                            (m) => m.name.toLowerCase() === typed.trim().toLowerCase()
+                          );
                           setIngredients((prev) =>
                             prev.map((r, i) =>
                               i === idx
                                 ? {
                                     ...r,
-                                    raw_material_id: idVal,
-                                    unit: found ? found.consumption_unit : '',
+                                    custom_name: typed,
+                                    raw_material_id: matched ? matched.id : '',
+                                    unit: matched && !r.unit ? matched.consumption_unit : r.unit,
                                   }
                                 : r
                             )
                           );
                         }}
-                        className="flex-1 px-2.5 py-2 border border-neutral-200 rounded-lg text-xs bg-white"
-                      >
-                        <option value="">Select Raw Material...</option>
-                        {materials.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name} ({m.display_primary})
-                          </option>
-                        ))}
-                      </select>
+                        placeholder="Select or type ingredient name..."
+                        className="flex-1 px-2.5 py-2 border border-neutral-200 rounded-lg text-xs"
+                      />
                       <input
                         type="number"
                         step="any"
@@ -692,6 +695,11 @@ export const InventoryPage: React.FC = () => {
                     </div>
                   );
                 })}
+                <datalist id="factory-raw-material-list">
+                  {materials.map((m) => (
+                    <option key={m.id} value={m.name} />
+                  ))}
+                </datalist>
                 <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-xs">
                   <span className="text-neutral-500">Total Recipe Cost (per 1 {itemForm.unit || 'Unit'})</span>
                   <strong className="text-black">
