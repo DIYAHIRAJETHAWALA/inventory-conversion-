@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db.ts';
-import { getEnrichedMaterialById } from '../materialHelper.ts';
+import { getEnrichedMaterialById, syncRawMaterialToTrader } from '../materialHelper.ts';
 import { convertUnit, roundPrecision, UnitConversionError } from '../unitEngine.ts';
 
 const router = Router();
@@ -323,6 +323,7 @@ router.post('/:id/produce', (req, res) => {
           `PROD-${foodItem.id}`,
           `Produced ${qtyProduced} ${foodItem.unit} of ${foodItem.name}`
         );
+        syncRawMaterialToTrader(mat.id);
       }
 
       const newFoodStock = roundPrecision(foodItem.available_stock + qtyProduced, 4);

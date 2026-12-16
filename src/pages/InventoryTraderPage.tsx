@@ -508,7 +508,13 @@ export const InventoryTraderPage: React.FC = () => {
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge
-                          status={p.item_type === 'FACTORY' ? 'Factory Produced' : 'Direct Sale'}
+                          status={
+                            p.item_type === 'FACTORY'
+                              ? 'Factory Produced'
+                              : p.item_type === 'RAW_MATERIAL'
+                              ? 'Raw Material'
+                              : 'Direct Sale'
+                          }
                           variant={p.item_type === 'FACTORY' ? 'navy' : 'neutral'}
                         />
                       </td>

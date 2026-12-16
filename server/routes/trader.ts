@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.ts';
-import { roundPrecision } from '../unitEngine.ts';
+import { getEnrichedMaterialById } from '../materialHelper.ts';
+import { convertUnit, roundPrecision } from '../unitEngine.ts';
 
 const router = Router();
 
@@ -54,7 +55,9 @@ router.get('/products', (req, res) => {
     const onlyAvailable = req.query.onlyAvailable === 'true';
     const sort = String(req.query.sort || '').trim();
 
-    let rows = db.prepare('SELECT * FROM trader_products ORDER BY id DESC').all() as any[];
+    let rows = db
+      .prepare("SELECT * FROM trader_products WHERE NOT (item_type = 'RAW_MATERIAL' AND available_stock <= 0) ORDER BY id DESC")
+      .all() as any[];
     if (type && type !== 'ALL') {
       rows = rows.filter((r) => r.item_type === type);
     }
@@ -372,6 +375,32 @@ router.post('/purchases/checkout', (req, res) => {
           db.prepare(
             "UPDATE factory_food_items SET available_stock = ?, updated_at = datetime('now') WHERE id = ?"
           ).run(remainingStock, product.factory_food_item_id);
+        }
+
+        if (product.item_type === 'RAW_MATERIAL' && product.raw_material_id) {
+          const mat = getEnrichedMaterialById(product.raw_material_id);
+          if (mat) {
+            const baseDelta = convertUnit(qty, product.sales_unit, mat.base_unit, mat.density_g_per_ml);
+            const newMatBase = roundPrecision(Math.max(0, mat.current_stock_base - baseDelta), 6);
+            db.prepare(
+              "UPDATE raw_materials SET current_stock_base = ?, updated_at = datetime('now') WHERE id = ?"
+            ).run(newMatBase, mat.id);
+            db.prepare(
+              `INSERT INTO stock_transactions (
+                raw_material_id, tx_type, input_qty, input_unit, base_qty_delta, balance_after_base,
+                currency, reference, notes
+              ) VALUES (?, 'ADJUSTMENT_OUT', ?, ?, ?, ?, ?, ?, ?)`
+            ).run(
+              mat.id,
+              qty,
+              product.sales_unit,
+              -baseDelta,
+              newMatBase,
+              mat.currency,
+              `FR-${franchise.id}`,
+              `Sold to ${franchise.name} via Inventory Trader`
+            );
+          }
         }
 
         const ins = db

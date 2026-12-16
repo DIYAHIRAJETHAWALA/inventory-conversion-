@@ -244,8 +244,9 @@ export interface FactoryFoodItem {
 
 export interface TraderProduct {
   id: number;
-  item_type: 'DIRECT' | 'FACTORY';
+  item_type: 'DIRECT' | 'FACTORY' | 'RAW_MATERIAL';
   factory_food_item_id: number | null;
+  raw_material_id?: number | null;
   name: string;
   category: string;
   image_url: string;

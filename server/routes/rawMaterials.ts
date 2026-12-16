@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { db } from '../db.ts';
-import { getAllEnrichedMaterials, getEnrichedMaterialById, RawMaterialRow } from '../materialHelper.ts';
+import {
+  getAllEnrichedMaterials,
+  getEnrichedMaterialById,
+  RawMaterialRow,
+  syncRawMaterialToTrader,
+} from '../materialHelper.ts';
 import {
   calculatePurchaseEquivalent,
   convertUnit,
@@ -204,6 +209,7 @@ router.post('/', (req, res) => {
       );
     }
 
+    syncRawMaterialToTrader(materialId);
     const created = getEnrichedMaterialById(materialId);
     res.status(201).json(created);
   } catch (err: any) {
@@ -280,6 +286,7 @@ router.put('/:id', (req, res) => {
       id
     );
 
+    syncRawMaterialToTrader(id);
     res.json(getEnrichedMaterialById(id));
   } catch (err: any) {
     if (err instanceof UnitConversionError) {
@@ -409,6 +416,7 @@ router.post('/:id/adjust', (req, res) => {
       notes || ''
     );
 
+    syncRawMaterialToTrader(id);
     res.json(getEnrichedMaterialById(id));
   } catch (err: any) {
     if (err instanceof UnitConversionError) {

@@ -3,7 +3,8 @@ import cors from 'cors';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import { initDatabase } from './db.ts';
+import { initDatabase, db } from './db.ts';
+import { syncRawMaterialToTrader } from './materialHelper.ts';
 import rawMaterialsRouter from './routes/rawMaterials.ts';
 import recipesRouter from './routes/recipes.ts';
 import purchaseOrdersRouter from './routes/purchaseOrders.ts';
@@ -14,6 +15,14 @@ import factoryInventoryRouter from './routes/factoryInventory.ts';
 import traderRouter from './routes/trader.ts';
 
 initDatabase();
+
+// Sync any existing raw materials with stock > 0 into Inventory Trader
+const existingMats = db.prepare('SELECT id FROM raw_materials WHERE current_stock_base > 0').all() as {
+  id: number;
+}[];
+for (const m of existingMats) {
+  syncRawMaterialToTrader(m.id);
+}
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;

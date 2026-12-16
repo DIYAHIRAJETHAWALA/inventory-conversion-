@@ -212,8 +212,9 @@ export function initDatabase(): void {
 
     CREATE TABLE IF NOT EXISTS trader_products (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      item_type TEXT NOT NULL DEFAULT 'DIRECT', -- DIRECT | FACTORY
+      item_type TEXT NOT NULL DEFAULT 'DIRECT', -- DIRECT | FACTORY | RAW_MATERIAL
       factory_food_item_id INTEGER UNIQUE REFERENCES factory_food_items(id) ON DELETE CASCADE,
+      raw_material_id INTEGER UNIQUE REFERENCES raw_materials(id) ON DELETE CASCADE,
       name TEXT NOT NULL,
       category TEXT DEFAULT '',
       image_url TEXT DEFAULT '',
@@ -293,6 +294,7 @@ export function initDatabase(): void {
     "ALTER TABLE trader_products ADD COLUMN description TEXT DEFAULT '';",
     "ALTER TABLE franchise_purchases ADD COLUMN order_status TEXT NOT NULL DEFAULT 'Completed';",
     "ALTER TABLE franchise_purchases ADD COLUMN created_by TEXT DEFAULT 'System';",
+    'ALTER TABLE trader_products ADD COLUMN raw_material_id INTEGER DEFAULT NULL;',
   ];
   for (const sql of safeAlters) {
     try {

@@ -125,3 +125,64 @@ export function getEnrichedMaterialById(id: number) {
   if (!row) return null;
   return enrichRawMaterial(row);
 }
+
+export function syncRawMaterialToTrader(materialId: number): void {
+  const mat = getEnrichedMaterialById(materialId);
+  if (!mat) return;
+
+  const existing = db
+    .prepare('SELECT id FROM trader_products WHERE raw_material_id = ?')
+    .get(materialId) as { id: number } | undefined;
+
+  if (mat.current_stock_base <= 0) {
+    if (existing) {
+      db.prepare("UPDATE trader_products SET available_stock = 0, updated_at = datetime('now') WHERE id = ?").run(
+        existing.id
+      );
+    }
+    return;
+  }
+
+  if (existing) {
+    db.prepare(
+      `UPDATE trader_products SET
+        name = ?, category = ?, image_url = ?, purchase_unit = ?, sales_unit = ?,
+        purchase_price = ?, selling_price = CASE WHEN selling_price = 0 THEN ? ELSE selling_price END,
+        currency = ?, available_stock = ?, supplier_name = ?, updated_at = datetime('now')
+       WHERE id = ?`
+    ).run(
+      mat.name,
+      mat.category_name || 'Raw Material',
+      mat.image_url || '',
+      mat.purchase_unit_name,
+      mat.consumption_unit,
+      mat.avg_purchase_price,
+      mat.cost_per_consumption_unit,
+      mat.currency,
+      mat.available_consumption_qty,
+      mat.supplier_name || '',
+      existing.id
+    );
+  } else {
+    db.prepare(
+      `INSERT INTO trader_products (
+        item_type, raw_material_id, name, category, image_url, purchase_unit, sales_unit,
+        purchase_price, selling_price, currency, opening_stock, available_stock, supplier_name, description, status
+      ) VALUES ('RAW_MATERIAL', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active')`
+    ).run(
+      mat.id,
+      mat.name,
+      mat.category_name || 'Raw Material',
+      mat.image_url || '',
+      mat.purchase_unit_name,
+      mat.consumption_unit,
+      mat.avg_purchase_price,
+      mat.cost_per_consumption_unit,
+      mat.currency,
+      mat.available_consumption_qty,
+      mat.available_consumption_qty,
+      mat.supplier_name || '',
+      mat.description || ''
+    );
+  }
+}
