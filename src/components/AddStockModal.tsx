@@ -359,7 +359,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
             {/* 3. Sales Unit */}
             <div>
               <label className="block text-[11px] font-semibold text-black mb-1">
-                Sales / Usage Unit *
+                Sales Unit *
               </label>
               <select
                 value={form.sales_unit}

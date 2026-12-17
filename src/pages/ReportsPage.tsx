@@ -264,7 +264,7 @@ export const ReportsPage: React.FC = () => {
                 <tr>
                   <th className="px-4 py-3">Raw Material</th>
                   <th className="px-4 py-3">Available Stock</th>
-                  <th className="px-4 py-3">Sales / Usage Eq.</th>
+                  <th className="px-4 py-3">Sales Unit Eq.</th>
                   <th className="px-4 py-3">Minimum Stock</th>
                   <th className="px-4 py-3">Valuation</th>
                   <th className="px-4 py-3">Status</th>
