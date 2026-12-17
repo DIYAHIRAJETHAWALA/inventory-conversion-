@@ -412,7 +412,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label className="block text-[11px] font-semibold text-black mb-1">
-                Display Format (e.g. Goons, Packets...)
+                Display Format
               </label>
               <input
                 type="text"
@@ -428,7 +428,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-black mb-1">
-                Display Unit (e.g. KG, G, ML, L...)
+                Display Unit
               </label>
               <input
                 type="text"
