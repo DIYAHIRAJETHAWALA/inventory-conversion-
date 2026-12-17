@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Package,
@@ -30,6 +30,18 @@ const NAV_ITEMS: NavItem[] = [
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { role, setRole } = useRole();
+  const navigate = useNavigate();
+
+  const handleRoleChange = (nextRole: UserRole) => {
+    setRole(nextRole);
+    if (nextRole === 'Franchise') {
+      navigate('/inventory-trader');
+    } else if (nextRole === 'Factory Staff') {
+      navigate('/raw-materials');
+    } else {
+      navigate('/dashboard');
+    }
+  };
 
   const visibleNav = NAV_ITEMS.filter((item) => item.roles.includes(role));
 
@@ -63,12 +75,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </label>
         <select
           value={role}
-          onChange={(e) => setRole(e.target.value as UserRole)}
+          onChange={(e) => handleRoleChange(e.target.value as UserRole)}
           className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-700 text-xs font-medium text-white focus:outline-none"
         >
-          <option value="Admin">Admin</option>
+          <option value="Admin">Admin / Owner</option>
           <option value="Factory Staff">Factory Staff</option>
-          <option value="Franchise">Franchise</option>
+          <option value="Franchise">Franchise / Outlet</option>
         </select>
       </div>
 
