@@ -17,11 +17,7 @@ export const FranchiseNetwork: React.FC = () => {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    await fetch('/api/master/outlets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    });
+    await api.createOutlet(form);
     setShowAdd(false);
     setForm({ name: '', city: '', manager: '', daily_orders: 120, stock_health: 95 });
     load();

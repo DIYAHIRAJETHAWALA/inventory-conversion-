@@ -261,6 +261,7 @@ export interface TraderProduct {
   description: string;
   status: 'Active' | 'Inactive';
   created_at: string;
+  updated_at?: string;
 }
 
 export interface FranchisePurchase {
@@ -271,7 +272,7 @@ export interface FranchisePurchase {
   trader_product_id: number;
   product_name?: string;
   product_category?: string;
-  item_type?: 'DIRECT' | 'FACTORY';
+  item_type?: 'DIRECT' | 'FACTORY' | 'RAW_MATERIAL';
   quantity: number;
   unit: string;
   unit_price: number;
@@ -288,7 +289,7 @@ export interface ProductStockMovement {
   id: number;
   trader_product_id: number;
   product_name?: string;
-  item_type?: 'DIRECT' | 'FACTORY';
+  item_type?: 'DIRECT' | 'FACTORY' | 'RAW_MATERIAL';
   sales_unit?: string;
   movement_type: 'PRODUCTION' | 'DIRECT_STOCK_IN' | 'FRANCHISE_SALE' | 'ADJUSTMENT';
   quantity_delta: number;
