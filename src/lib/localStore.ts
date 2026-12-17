@@ -1381,24 +1381,26 @@ export const localStore = {
       throw new Error('Production quantity must be greater than 0.');
     }
 
-    // Validate stock for all ingredients first
+    // Validate stock for tracked raw materials (skip blocking for recipe-only ingredients)
     const deductions = item.ingredients.map((ing) => {
       const row = db.raw_materials.find((m) => m.id === ing.raw_material_id);
       if (!row) throw new Error(`Raw material #${ing.raw_material_id} not found.`);
       const mat = enrichRawMaterial(db, row);
       const totalRequiredInIngUnit = roundPrecision(ing.quantity * qtyProduced, 6);
       const requiredBase = convertUnit(totalRequiredInIngUnit, ing.unit, mat.base_unit, mat.density_g_per_ml);
-      if (mat.current_stock_base < requiredBase) {
+      const isRecipeOnly = row.description === 'Added from factory recipe';
+      if (!isRecipeOnly && mat.current_stock_base < requiredBase) {
         throw new Error(
           `Insufficient ${mat.name}: need ${totalRequiredInIngUnit} ${ing.unit}, available ${mat.display_primary}.`
         );
       }
-      return { row, mat, ing, totalRequiredInIngUnit, requiredBase };
+      const deductBase = isRecipeOnly ? Math.min(row.current_stock_base, requiredBase) : requiredBase;
+      return { row, mat, ing, totalRequiredInIngUnit, requiredBase: deductBase };
     });
 
     const now = payload.production_date ? `${payload.production_date} 12:00:00` : nowIso();
     for (const d of deductions) {
-      const newBalance = roundPrecision(d.row.current_stock_base - d.requiredBase, 6);
+      const newBalance = Math.max(0, roundPrecision(d.row.current_stock_base - d.requiredBase, 6));
       d.row.current_stock_base = newBalance;
       d.row.updated_at = now;
       db.stock_transactions.push({
