@@ -17,6 +17,7 @@ import { formatCurrency, roundDec } from '../lib/unitConversion';
 import { FactoryFoodItem, FranchiseOutlet, FranchisePurchase, TraderProduct } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { Modal } from '../components/Modal';
+import { AddStockModal } from '../components/AddStockModal';
 import { useRole } from '../components/RoleContext';
 
 interface CartItem {
@@ -77,6 +78,8 @@ export const InventoryTraderPage: React.FC = () => {
     currency: 'INR' as 'INR' | 'USD',
   });
 
+  // Full Add Stock Modal (unit conversion & stock intake)
+  const [fullAddStockOpen, setFullAddStockOpen] = useState(false);
   // Factory / Direct + Add Stock Modal
   const [addStockOpen, setAddStockOpen] = useState(false);
   const [addStockKind, setAddStockKind] = useState<'DIRECT' | 'FACTORY'>('DIRECT');
@@ -327,18 +330,18 @@ export const InventoryTraderPage: React.FC = () => {
                 Add Franchise
               </button>
               <button
-                onClick={() => openAddStockModal()}
+                onClick={() => setFullAddStockOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-medium text-black hover:bg-neutral-50"
               >
                 <Plus className="w-4 h-4" />
-                + Add Stock
+                Add Stock
               </button>
               <button
                 onClick={openCreateDirect}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-200 bg-white text-xs font-medium text-black hover:bg-neutral-50"
               >
                 <Plus className="w-4 h-4" />
-                + Add Product
+                Add Product
               </button>
             </>
           )}
@@ -795,6 +798,14 @@ export const InventoryTraderPage: React.FC = () => {
           })()}
         </div>
       )}
+
+      {/* Full Add Stock Modal (same unit-conversion modal in Inventory Trader) */}
+      <AddStockModal
+        open={fullAddStockOpen}
+        onClose={() => setFullAddStockOpen(false)}
+        onSaved={loadAll}
+        initialMode="new"
+      />
 
       {/* Modal: Purchase Cart Checkout */}
       <Modal
