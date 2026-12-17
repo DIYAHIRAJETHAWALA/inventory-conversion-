@@ -629,46 +629,48 @@ export const InventoryPage: React.FC = () => {
                           {formatCurrency(item.selling_price, item.currency)} / {item.unit}
                         </div>
                       </div>
-                      <div className="inline-flex items-center border border-neutral-200 rounded-lg bg-white overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setQuickQty((prev) => ({
-                              ...prev,
-                              [item.id]: Math.max(1, (prev[item.id] || 1) - 1),
-                            }))
-                          }
-                          className="px-2 py-1 text-xs font-bold text-black hover:bg-neutral-100"
-                          title="Decrease quantity"
-                        >
-                          -
-                        </button>
-                        <input
-                          type="number"
-                          min="1"
-                          step="1"
-                          value={quickQty[item.id] || 1}
-                          onChange={(e) =>
-                            setQuickQty((prev) => ({
-                              ...prev,
-                              [item.id]: Math.max(1, Number(e.target.value) || 1),
-                            }))
-                          }
-                          className="w-10 text-center text-xs font-semibold text-black border-x border-neutral-200 py-1 focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setQuickQty((prev) => ({
-                              ...prev,
-                              [item.id]: (prev[item.id] || 1) + 1,
-                            }))
-                          }
-                          className="px-2 py-1 text-xs font-bold text-black hover:bg-neutral-100"
-                          title="Increase quantity"
-                        >
-                          +
-                        </button>
+                      <div className="inline-flex items-center gap-2">
+                        <div className="inline-flex items-center border border-neutral-200 rounded-lg bg-white overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setQuickQty((prev) => ({
+                                ...prev,
+                                [item.id]: Math.max(1, (prev[item.id] || 1) - 1),
+                              }))
+                            }
+                            className="px-2 py-1 text-xs font-bold text-black hover:bg-neutral-100"
+                            title="Decrease quantity"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={quickQty[item.id] || 1}
+                            onChange={(e) =>
+                              setQuickQty((prev) => ({
+                                ...prev,
+                                [item.id]: Math.max(1, Number(e.target.value) || 1),
+                              }))
+                            }
+                            className="w-10 text-center text-xs font-semibold text-black border-x border-neutral-200 py-1 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setQuickQty((prev) => ({
+                                ...prev,
+                                [item.id]: (prev[item.id] || 1) + 1,
+                              }))
+                            }
+                            className="px-2 py-1 text-xs font-bold text-black hover:bg-neutral-100"
+                            title="Increase quantity"
+                          >
+                            +
+                          </button>
+                        </div>
                         <button
                           type="button"
                           disabled={quickBusyId === item.id}
@@ -687,7 +689,7 @@ export const InventoryPage: React.FC = () => {
                               setQuickBusyId(null);
                             }
                           }}
-                          className="px-2.5 py-1 bg-neutral-900 text-white text-xs font-medium hover:bg-black disabled:opacity-50"
+                          className="px-3 py-1.5 rounded-lg bg-neutral-900 text-white text-xs font-medium hover:bg-black disabled:opacity-50"
                           title="Quick add produced quantity"
                         >
                           {quickBusyId === item.id ? '...' : '+ Add'}
