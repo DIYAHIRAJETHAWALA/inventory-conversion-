@@ -136,10 +136,22 @@ function nowIso(): string {
   return new Date().toISOString().replace('T', ' ').slice(0, 19);
 }
 
+const DEFAULT_CATEGORIES: Category[] = [
+  { id: 1, name: 'Sauces & Condiments', description: 'Mayonnaise, ketchup, dressings, and sauces', color: '#17213B' },
+  { id: 2, name: 'Dairy & Fats', description: 'Milk, butter, cheese, cream, and oils', color: '#17213B' },
+  { id: 3, name: 'Bakery & Flour', description: 'Flour, buns, yeast, and baking supplies', color: '#17213B' },
+  { id: 4, name: 'Vegetables & Produce', description: 'Fresh vegetables, herbs, and fruits', color: '#17213B' },
+  { id: 5, name: 'Spices & Seasonings', description: 'Salt, sugar, herbs, and spice mixes', color: '#17213B' },
+  { id: 6, name: 'Dry Goods & Grains', description: 'Rice, pulses, pasta, and dry staples', color: '#17213B' },
+  { id: 7, name: 'Beverages', description: 'Coffee, tea, syrups, and cold drinks', color: '#17213B' },
+  { id: 8, name: 'Meat & Poultry', description: 'Chicken, patties, and protein items', color: '#17213B' },
+  { id: 9, name: 'Packaging & Supplies', description: 'Boxes, bags, tissue, and disposables', color: '#17213B' },
+];
+
 function defaultDb(): LocalDb {
   return {
     nextId: {
-      categories: 1,
+      categories: 10,
       suppliers: 1,
       units_of_measure: 16,
       raw_materials: 1,
@@ -157,7 +169,7 @@ function defaultDb(): LocalDb {
       franchise_purchases: 1,
       product_stock_movements: 1,
     },
-    categories: [],
+    categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
     suppliers: [],
     units_of_measure: [
       { id: 1, name: 'Kilogram', symbol: 'KG', family: 'weight', is_standard: 1, description: 'Base weight unit' },
@@ -200,7 +212,13 @@ function loadDb(): LocalDb {
       return fresh;
     }
     const parsed = JSON.parse(raw) as LocalDb;
-    return { ...defaultDb(), ...parsed };
+    const merged = { ...defaultDb(), ...parsed };
+    if (!merged.categories || merged.categories.length === 0) {
+      merged.categories = DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+      merged.nextId = { ...merged.nextId, categories: Math.max(merged.nextId?.categories || 1, 10) };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+    }
+    return merged;
   } catch {
     return defaultDb();
   }
