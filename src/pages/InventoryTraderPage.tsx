@@ -35,7 +35,7 @@ export const InventoryTraderPage: React.FC = () => {
   const [purchases, setPurchases] = useState<FranchisePurchase[]>([]);
   const [dashStats, setDashStats] = useState<any>(null);
 
-  const [activeTab, setActiveTab] = useState<'catalog' | 'purchases'>('catalog');
+  const [activeTab, setActiveTab] = useState<'catalog' | 'purchases' | 'storage'>('catalog');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'DIRECT' | 'FACTORY'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [sortBy, setSortBy] = useState('');
@@ -406,6 +406,16 @@ export const InventoryTraderPage: React.FC = () => {
         >
           Franchise Purchase History ({purchases.length})
         </button>
+        <button
+          onClick={() => setActiveTab('storage')}
+          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+            activeTab === 'storage'
+              ? 'border-black text-black font-semibold'
+              : 'border-transparent text-neutral-500 hover:text-black'
+          }`}
+        >
+          Franchise Stock Storage
+        </button>
       </div>
 
       {/* TAB 1: PRODUCTS CATALOG */}
@@ -681,6 +691,108 @@ export const InventoryTraderPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* TAB 3: FRANCHISE STOCK STORAGE */}
+      {activeTab === 'storage' && (
+        <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
+          <div className="p-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-black">Franchise Stock Storage</h3>
+              <p className="text-xs text-neutral-500 mt-0.5">
+                Food items and raw stock purchased by each franchise from Factory / Inventory Trader.
+              </p>
+            </div>
+            <select
+              value={filterFranchise}
+              onChange={(e) => setFilterFranchise(e.target.value)}
+              className="px-3 py-2 border border-neutral-200 rounded-lg text-xs bg-white"
+            >
+              <option value="">All Franchises</option>
+              {franchises.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          {(() => {
+            const grouped = new Map<
+              string,
+              {
+                franchise_name: string;
+                product_name: string;
+                category: string;
+                unit: string;
+                total_qty: number;
+                total_value: number;
+                currency: 'INR' | 'USD';
+                last_date: string;
+              }
+            >();
+            for (const pur of purchases) {
+              const key = `${pur.franchise_id}-${pur.trader_product_id}`;
+              const prev = grouped.get(key);
+              if (prev) {
+                prev.total_qty += pur.quantity;
+                prev.total_value += pur.total_amount;
+                if (pur.purchase_date > prev.last_date) prev.last_date = pur.purchase_date;
+              } else {
+                grouped.set(key, {
+                  franchise_name: pur.franchise_name || `Franchise #${pur.franchise_id}`,
+                  product_name: pur.product_name || `Product #${pur.trader_product_id}`,
+                  category: pur.product_category || '—',
+                  unit: pur.unit,
+                  total_qty: pur.quantity,
+                  total_value: pur.total_amount,
+                  currency: pur.currency,
+                  last_date: pur.purchase_date,
+                });
+              }
+            }
+            const rows = Array.from(grouped.values());
+            return (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-600 uppercase">
+                    <tr>
+                      <th className="px-4 py-3">Franchise</th>
+                      <th className="px-4 py-3">Food Item / Material</th>
+                      <th className="px-4 py-3">Category</th>
+                      <th className="px-4 py-3">Stored Stock</th>
+                      <th className="px-4 py-3">Total Value</th>
+                      <th className="px-4 py-3">Last Restocked</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100">
+                    {rows.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-10 text-center text-neutral-500">
+                          No franchise stock stored yet. Purchase items from the Products Catalog to stock a franchise.
+                        </td>
+                      </tr>
+                    ) : (
+                      rows.map((r, idx) => (
+                        <tr key={idx} className="hover:bg-neutral-50">
+                          <td className="px-4 py-3 font-semibold text-black">{r.franchise_name}</td>
+                          <td className="px-4 py-3 font-medium text-black">{r.product_name}</td>
+                          <td className="px-4 py-3 text-neutral-600">{r.category}</td>
+                          <td className="px-4 py-3 font-bold text-black">
+                            {r.total_qty} {r.unit}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-black">
+                            {formatCurrency(r.total_value, r.currency)}
+                          </td>
+                          <td className="px-4 py-3 text-neutral-600">{r.last_date.slice(0, 10)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
         </div>
       )}
 

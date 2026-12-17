@@ -750,11 +750,17 @@ export const InventoryPage: React.FC = () => {
               <input
                 type="text"
                 required
+                list="factory-unit-options"
                 value={itemForm.unit}
                 onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })}
-                placeholder="e.g. Pieces, KG, L, Packet"
+                placeholder="KG, G, Box, Crate, Packet, Pieces..."
                 className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
               />
+              <datalist id="factory-unit-options">
+                {['KG', 'G', 'Box', 'Crate', 'Packet', 'Pieces', 'L', 'ML', 'Goon', 'Bag', 'Sack', 'Carton', 'Pouch', 'Sachet'].map((u) => (
+                  <option key={u} value={u} />
+                ))}
+              </datalist>
             </div>
             <div>
               <label className="block text-xs font-semibold text-black mb-1">Cost Price</label>
