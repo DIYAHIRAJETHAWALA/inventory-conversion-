@@ -665,7 +665,7 @@ export const InventoryPage: React.FC = () => {
                       <th className="px-5 py-3">Raw Material Name</th>
                       <th className="px-5 py-3">Category</th>
                       <th className="px-5 py-3">Available Stock</th>
-                      <th className="px-5 py-3">Recipe / Sales Unit</th>
+                      <th className="px-5 py-3">Consumption Unit</th>
                       <th className="px-5 py-3">Status</th>
                       <th className="px-5 py-3 text-right">Action</th>
                     </tr>

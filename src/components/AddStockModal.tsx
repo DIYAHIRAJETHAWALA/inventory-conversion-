@@ -216,7 +216,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
       open={open}
       onClose={onClose}
       title="Add Stock"
-      subtitle="Add raw material stock, purchase unit, sales unit, and unit conversions."
+      subtitle="Add raw material stock, purchase unit, consumption unit, and unit conversions."
       maxWidth="max-w-2xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -356,10 +356,10 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {/* 3. Sales Unit */}
+            {/* 3. Consumption Unit */}
             <div>
               <label className="block text-[11px] font-semibold text-black mb-1">
-                Sales Unit *
+                Consumption Unit *
               </label>
               <select
                 value={form.sales_unit}
