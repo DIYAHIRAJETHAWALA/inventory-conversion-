@@ -8,10 +8,11 @@ import {
   ArrowUpDown,
   Trash2,
   Search,
+  ChefHat,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatCurrency } from '../lib/unitConversion';
-import { PurchaseBatch, RawMaterial, StockTransaction } from '../types';
+import { FactoryFoodItem, PurchaseBatch, RawMaterial, StockTransaction } from '../types';
 import { TopTabs } from '../components/TopTabs';
 import { StatusBadge } from '../components/StatusBadge';
 import { Modal } from '../components/Modal';
@@ -21,6 +22,7 @@ import { NotificationBell } from '../components/NotificationBell';
 export const RawMaterialPage: React.FC = () => {
   const navigate = useNavigate();
   const [materials, setMaterials] = useState<RawMaterial[]>([]);
+  const [factoryItems, setFactoryItems] = useState<FactoryFoodItem[]>([]);
   const [orderedMaterialIds, setOrderedMaterialIds] = useState<number[]>([]);
   const [search, setSearch] = useState('');
   const [hoveredId, setHoveredId] = useState<number | null>(null);
@@ -45,18 +47,21 @@ export const RawMaterialPage: React.FC = () => {
   const [adjustInitialMode, setAdjustInitialMode] = useState<'existing' | 'new'>('existing');
 
   const loadData = async () => {
-    const [mats, pos] = await Promise.all([
+    const [mats, pos, fItems] = await Promise.all([
       api.getRawMaterials({ search: search || undefined }),
       api.getPurchaseOrders(),
+      api.getFactoryItems(),
     ]);
-    setMaterials(mats);
+    const mainMats = mats.filter((m) => m.description !== 'Added from factory recipe');
+    setMaterials(mainMats);
+    setFactoryItems(fItems);
     setOrderedMaterialIds(
       pos
         .filter((o) => o.status === 'Ordered' || o.status === 'Draft')
         .flatMap((o) => o.items.map((it) => it.raw_material_id))
     );
-    if (mats.length > 0 && !selectedMaterial) {
-      setSelectedMaterial(mats[0]);
+    if (mainMats.length > 0 && !selectedMaterial) {
+      setSelectedMaterial(mainMats[0]);
     }
   };
 
@@ -340,6 +345,28 @@ export const RawMaterialPage: React.FC = () => {
                           {mat.category_name || 'Uncategorized'} · 1 {mat.purchase_unit_name} = {mat.conversion_qty}{' '}
                           {mat.conversion_unit} · Consumption: {mat.consumption_unit}
                         </div>
+                        {(() => {
+                          const matchedRecipe = factoryItems.find(
+                            (f) => f.name.toLowerCase() === mat.name.toLowerCase()
+                          );
+                          if (!matchedRecipe || matchedRecipe.ingredients.length === 0) return null;
+                          return (
+                            <div className="text-[11px] text-neutral-700 mt-1 flex items-start gap-1.5">
+                              <ChefHat className="w-3.5 h-3.5 shrink-0 mt-0.5 text-black" />
+                              <span>
+                                <strong>Recipe:</strong>{' '}
+                                {matchedRecipe.ingredients
+                                  .map((ing) => `${ing.raw_material_name} (${ing.quantity} ${ing.unit})`)
+                                  .join(', ')}{' '}
+                                · <strong>Cost:</strong>{' '}
+                                {formatCurrency(
+                                  matchedRecipe.total_recipe_cost ?? matchedRecipe.cost_price ?? 0,
+                                  matchedRecipe.currency
+                                )}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 
@@ -448,6 +475,48 @@ export const RawMaterialPage: React.FC = () => {
           <div className="py-10 text-center text-sm text-neutral-500">Loading transaction log...</div>
         ) : (
           <div className="space-y-5">
+            {(() => {
+              const matchedRecipe = factoryItems.find(
+                (f) => f.name.toLowerCase() === historyDetail.material.name.toLowerCase()
+              );
+              if (!matchedRecipe || matchedRecipe.ingredients.length === 0) return null;
+              return (
+                <div>
+                  <h4 className="text-xs font-bold uppercase text-black mb-2 flex items-center gap-1.5">
+                    <ChefHat className="w-3.5 h-3.5" />
+                    Recipe (Per 1 {matchedRecipe.unit}) — Making Cost:{' '}
+                    {formatCurrency(
+                      matchedRecipe.total_recipe_cost ?? matchedRecipe.cost_price ?? 0,
+                      matchedRecipe.currency
+                    )}
+                  </h4>
+                  <div className="border border-neutral-200 rounded-lg overflow-hidden">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500 uppercase">
+                        <tr>
+                          <th className="px-3 py-2">Ingredient</th>
+                          <th className="px-3 py-2">Quantity</th>
+                          <th className="px-3 py-2 text-right">Cost</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-neutral-200">
+                        {matchedRecipe.ingredients.map((ing, i) => (
+                          <tr key={i}>
+                            <td className="px-3 py-2 font-semibold text-black">{ing.raw_material_name}</td>
+                            <td className="px-3 py-2">
+                              {ing.quantity} {ing.unit}
+                            </td>
+                            <td className="px-3 py-2 text-right font-medium text-black">
+                              {formatCurrency(ing.estimated_cost || 0, matchedRecipe.currency)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
             <div className="flex flex-wrap items-center justify-between gap-3 bg-neutral-50 border border-neutral-200 rounded-xl p-4 text-xs">
               <div>
                 <span className="text-neutral-500">Conversion:</span>{' '}
