@@ -52,7 +52,10 @@ export const RawMaterialPage: React.FC = () => {
       api.getPurchaseOrders(),
       api.getFactoryItems(),
     ]);
-    const mainMats = mats.filter((m) => m.description !== 'Added from factory recipe');
+    const recipeNames = new Set(fItems.map((f) => f.name.toLowerCase()));
+    const mainMats = mats.filter(
+      (m) => m.description !== 'Added from factory recipe' && recipeNames.has(m.name.toLowerCase())
+    );
     setMaterials(mainMats);
     setFactoryItems(fItems);
     setOrderedMaterialIds(
