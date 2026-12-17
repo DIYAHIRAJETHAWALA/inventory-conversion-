@@ -49,6 +49,7 @@ interface RawMaterialRecord {
   display_pack_qty: number | null;
   density_g_per_ml: number | null;
   current_stock_base: number;
+  closing_stock?: number | null;
   min_stock_base: number;
   avg_purchase_price: number;
   currency: 'INR' | 'USD';
@@ -554,6 +555,7 @@ export const localStore = {
       display_pack_qty: config.displayPackQty,
       density_g_per_ml: config.densityGPerMl,
       current_stock_base: currentStockBase,
+      closing_stock: b.closing_stock !== undefined && b.closing_stock !== '' ? Number(b.closing_stock) : null,
       min_stock_base: minStockBase,
       avg_purchase_price: avgPrice,
       currency,

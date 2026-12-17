@@ -81,6 +81,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
     purchase_quantity: '',
     production_info: '',
     stock_quantity: '',
+    closing_stock: '',
     purchase_price: '',
     currency: 'INR' as 'INR' | 'USD',
     display_mode: 'PACK_AND_TOTAL' as DisplayFormatMode,
@@ -112,6 +113,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
       purchase_quantity: '',
       production_info: '',
       stock_quantity: '',
+      closing_stock: '',
       purchase_price: '',
       currency: 'INR',
       display_mode: 'PACK_AND_TOTAL',
@@ -191,6 +193,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
         sales_unit: form.sales_unit,
         production_info: form.production_info.trim(),
         stock_quantity: form.stock_quantity !== '' ? Number(form.stock_quantity) : undefined,
+        closing_stock: form.closing_stock !== '' ? Number(form.closing_stock) : undefined,
         purchase_price: Number(form.purchase_price || 0),
         avg_purchase_price: Number(form.purchase_price || 0),
         currency: form.currency,
@@ -355,7 +358,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
             {/* 3. Consumption Unit */}
             <div>
               <label className="block text-[11px] font-semibold text-black mb-1">
@@ -388,10 +391,10 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
               />
             </div>
 
-            {/* 6. Opening Stock / Stock Quantity */}
+            {/* 6. Opening Stock */}
             <div>
               <label className="block text-[11px] font-semibold text-black mb-1">
-                Opening / Stock Qty ({form.conversion_unit})
+                Opening Stock ({form.conversion_unit})
               </label>
               <input
                 type="number"
@@ -403,6 +406,22 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
                   setForm({ ...form, stock_quantity: e.target.value });
                 }}
                 placeholder="Auto or manual qty"
+                className="w-full px-2.5 py-2 border border-neutral-200 rounded-lg text-xs"
+              />
+            </div>
+
+            {/* 7. Closing Stock */}
+            <div>
+              <label className="block text-[11px] font-semibold text-black mb-1">
+                Closing Stock ({form.conversion_unit})
+              </label>
+              <input
+                type="number"
+                step="any"
+                min="0"
+                value={form.closing_stock}
+                onChange={(e) => setForm({ ...form, closing_stock: e.target.value })}
+                placeholder="Manual closing qty"
                 className="w-full px-2.5 py-2 border border-neutral-200 rounded-lg text-xs"
               />
             </div>

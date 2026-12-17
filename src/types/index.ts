@@ -56,6 +56,7 @@ export interface RawMaterial {
   display_unit?: StandardUnit | null;
   density_g_per_ml: number | null;
   current_stock_base: number;
+  closing_stock?: number | null;
   min_stock_base: number;
   avg_purchase_price: number;
   currency: 'INR' | 'USD';
