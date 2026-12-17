@@ -462,6 +462,58 @@ export const InventoryPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Available Raw Materials for Factory Recipes */}
+      <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-black">Available Raw Materials (For Recipes)</h2>
+            <p className="text-xs text-neutral-500 mt-0.5">
+              Raw materials added in Raw Material stock appear here automatically for factory recipes.
+            </p>
+          </div>
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-100 text-black border border-neutral-200">
+            {materials.length}
+          </span>
+        </div>
+        {materials.length === 0 ? (
+          <div className="p-8 text-center text-xs text-neutral-500">
+            No raw materials added yet. Add stock on the Raw Material page to use them in factory recipes.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-600 uppercase">
+                <tr>
+                  <th className="px-5 py-3">Raw Material Name</th>
+                  <th className="px-5 py-3">Category</th>
+                  <th className="px-5 py-3">Available Stock</th>
+                  <th className="px-5 py-3">Recipe / Sales Unit</th>
+                  <th className="px-5 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {materials.map((m) => (
+                  <tr key={m.id} className="hover:bg-neutral-50">
+                    <td className="px-5 py-3 font-semibold text-black">{m.name}</td>
+                    <td className="px-5 py-3 text-neutral-600">{m.category_name || '—'}</td>
+                    <td className="px-5 py-3 font-medium text-black">{m.display_primary}</td>
+                    <td className="px-5 py-3 text-neutral-700">
+                      {m.available_consumption_qty} {m.consumption_unit}
+                    </td>
+                    <td className="px-5 py-3">
+                      <StatusBadge
+                        status={m.is_low_stock ? 'Low Stock' : 'In Stock'}
+                        variant={m.is_low_stock ? 'neutral' : 'navy'}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       {/* Add / Edit Food Item & Recipe Modal */}
       <Modal
         open={itemModalOpen}
