@@ -637,70 +637,75 @@ export const InventoryPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Available Raw Materials for Factory Recipes */}
-      <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-bold text-black">Available Raw Materials (For Recipes)</h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              Raw materials added in Raw Material stock appear here automatically for factory recipes.
-            </p>
-          </div>
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-100 text-black border border-neutral-200">
-            {materials.length}
-          </span>
-        </div>
-        {materials.length === 0 ? (
-          <div className="p-8 text-center text-xs text-neutral-500">
-            No raw materials added yet. Add stock on the Raw Material page to use them in factory recipes.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-600 uppercase">
-                <tr>
-                  <th className="px-5 py-3">Raw Material Name</th>
-                  <th className="px-5 py-3">Category</th>
-                  <th className="px-5 py-3">Available Stock</th>
-                  <th className="px-5 py-3">Recipe / Sales Unit</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {materials.map((m) => {
-                  const hasRecipe = foodItems.some((f) => f.name.toLowerCase() === m.name.toLowerCase());
-                  return (
-                    <tr key={m.id} className="hover:bg-neutral-50">
-                      <td className="px-5 py-3 font-semibold text-black">{m.name}</td>
-                      <td className="px-5 py-3 text-neutral-600">{m.category_name || '—'}</td>
-                      <td className="px-5 py-3 font-medium text-black">{m.display_primary}</td>
-                      <td className="px-5 py-3 text-neutral-700">
-                        {m.available_consumption_qty} {m.consumption_unit}
-                      </td>
-                      <td className="px-5 py-3">
-                        <StatusBadge
-                          status={m.is_low_stock ? 'Low Stock' : 'In Stock'}
-                          variant={m.is_low_stock ? 'neutral' : 'navy'}
-                        />
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        <button
-                          onClick={() => openRecipeForMaterial(m)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white text-xs font-medium text-black hover:bg-neutral-100"
-                        >
-                          {hasRecipe ? <Edit3 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                          {hasRecipe ? 'Edit Recipe' : 'Add Recipe'}
-                        </button>
-                      </td>
+      {/* Available Raw Materials for Factory Recipes (main stock items only, excluding recipe-only ingredients) */}
+      {(() => {
+        const mainMaterials = materials.filter((m) => m.description !== 'Added from factory recipe');
+        return (
+          <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-black">Available Raw Materials (For Recipes)</h2>
+                <p className="text-xs text-neutral-500 mt-0.5">
+                  Main raw material / food stock items added on the Raw Material page appear here.
+                </p>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-100 text-black border border-neutral-200">
+                {mainMaterials.length}
+              </span>
+            </div>
+            {mainMaterials.length === 0 ? (
+              <div className="p-8 text-center text-xs text-neutral-500">
+                No raw materials added yet. Add stock on the Raw Material page to use them in factory recipes.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-600 uppercase">
+                    <tr>
+                      <th className="px-5 py-3">Raw Material Name</th>
+                      <th className="px-5 py-3">Category</th>
+                      <th className="px-5 py-3">Available Stock</th>
+                      <th className="px-5 py-3">Recipe / Sales Unit</th>
+                      <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3 text-right">Action</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100">
+                    {mainMaterials.map((m) => {
+                      const hasRecipe = foodItems.some((f) => f.name.toLowerCase() === m.name.toLowerCase());
+                      return (
+                        <tr key={m.id} className="hover:bg-neutral-50">
+                          <td className="px-5 py-3 font-semibold text-black">{m.name}</td>
+                          <td className="px-5 py-3 text-neutral-600">{m.category_name || '—'}</td>
+                          <td className="px-5 py-3 font-medium text-black">{m.display_primary}</td>
+                          <td className="px-5 py-3 text-neutral-700">
+                            {m.available_consumption_qty} {m.consumption_unit}
+                          </td>
+                          <td className="px-5 py-3">
+                            <StatusBadge
+                              status={m.is_low_stock ? 'Low Stock' : 'In Stock'}
+                              variant={m.is_low_stock ? 'neutral' : 'navy'}
+                            />
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            <button
+                              onClick={() => openRecipeForMaterial(m)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white text-xs font-medium text-black hover:bg-neutral-100"
+                            >
+                              {hasRecipe ? <Edit3 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                              {hasRecipe ? 'Edit Recipe' : 'Add Recipe'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        );
+      })()}
 
       {/* Add / Edit Food Item & Recipe Modal */}
       <Modal
