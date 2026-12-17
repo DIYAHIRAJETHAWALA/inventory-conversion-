@@ -91,6 +91,49 @@ export const InventoryPage: React.FC = () => {
     setItemModalOpen(true);
   };
 
+  const openRecipeForMaterial = (m: RawMaterial) => {
+    const existing = foodItems.find((f) => f.name.toLowerCase() === m.name.toLowerCase());
+    if (existing) {
+      setEditingId(existing.id);
+      setItemError('');
+      setItemForm({
+        name: existing.name,
+        category: existing.category,
+        image_url: existing.image_url || '',
+        unit: existing.unit,
+        cost_price: String(existing.cost_price || existing.total_recipe_cost || ''),
+        selling_price: String(existing.selling_price || ''),
+        currency: existing.currency,
+        notes: existing.notes || '',
+      });
+      setIngredients(
+        existing.ingredients.map((ing) => ({
+          raw_material_id: ing.raw_material_id,
+          custom_name: ing.raw_material_name || '',
+          quantity: String(ing.quantity),
+          unit: ing.unit,
+        }))
+      );
+      setItemModalOpen(true);
+      return;
+    }
+
+    setEditingId(null);
+    setItemError('');
+    setItemForm({
+      name: m.name,
+      category: m.category_name || '',
+      image_url: m.image_url || '',
+      unit: m.consumption_unit || 'Pieces',
+      cost_price: '',
+      selling_price: m.cost_per_consumption_unit ? String(m.cost_per_consumption_unit) : '',
+      currency: m.currency || 'INR',
+      notes: '',
+    });
+    setIngredients([]);
+    setItemModalOpen(true);
+  };
+
   const openEditItem = (item: FactoryFoodItem, e: React.MouseEvent) => {
     e.stopPropagation();
     setEditingId(item.id);
@@ -489,25 +532,38 @@ export const InventoryPage: React.FC = () => {
                   <th className="px-5 py-3">Available Stock</th>
                   <th className="px-5 py-3">Recipe / Sales Unit</th>
                   <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {materials.map((m) => (
-                  <tr key={m.id} className="hover:bg-neutral-50">
-                    <td className="px-5 py-3 font-semibold text-black">{m.name}</td>
-                    <td className="px-5 py-3 text-neutral-600">{m.category_name || '—'}</td>
-                    <td className="px-5 py-3 font-medium text-black">{m.display_primary}</td>
-                    <td className="px-5 py-3 text-neutral-700">
-                      {m.available_consumption_qty} {m.consumption_unit}
-                    </td>
-                    <td className="px-5 py-3">
-                      <StatusBadge
-                        status={m.is_low_stock ? 'Low Stock' : 'In Stock'}
-                        variant={m.is_low_stock ? 'neutral' : 'navy'}
-                      />
-                    </td>
-                  </tr>
-                ))}
+                {materials.map((m) => {
+                  const hasRecipe = foodItems.some((f) => f.name.toLowerCase() === m.name.toLowerCase());
+                  return (
+                    <tr key={m.id} className="hover:bg-neutral-50">
+                      <td className="px-5 py-3 font-semibold text-black">{m.name}</td>
+                      <td className="px-5 py-3 text-neutral-600">{m.category_name || '—'}</td>
+                      <td className="px-5 py-3 font-medium text-black">{m.display_primary}</td>
+                      <td className="px-5 py-3 text-neutral-700">
+                        {m.available_consumption_qty} {m.consumption_unit}
+                      </td>
+                      <td className="px-5 py-3">
+                        <StatusBadge
+                          status={m.is_low_stock ? 'Low Stock' : 'In Stock'}
+                          variant={m.is_low_stock ? 'neutral' : 'navy'}
+                        />
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        <button
+                          onClick={() => openRecipeForMaterial(m)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white text-xs font-medium text-black hover:bg-neutral-100"
+                        >
+                          {hasRecipe ? <Edit3 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                          {hasRecipe ? 'Edit Recipe' : 'Add Recipe'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
