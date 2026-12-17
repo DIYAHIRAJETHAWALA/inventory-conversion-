@@ -10,9 +10,11 @@ import {
   CheckCircle2,
   AlertTriangle,
   Upload,
+  Download,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatCurrency, getCompatibleConsumptionUnits, roundDec } from '../lib/unitConversion';
+import { convertUnit } from '../lib/unitEngine';
 import { ConsumptionUnit, FactoryFoodItem, RawMaterial } from '../types';
 import { TopTabs } from '../components/TopTabs';
 import { StatusBadge } from '../components/StatusBadge';
@@ -24,6 +26,8 @@ interface DraftFoodIngredient {
   custom_name: string;
   quantity: string;
   unit: ConsumptionUnit | '';
+  rate: string;
+  rate_unit: ConsumptionUnit | '';
 }
 
 export const InventoryPage: React.FC = () => {
@@ -107,12 +111,24 @@ export const InventoryPage: React.FC = () => {
         notes: existing.notes || '',
       });
       setIngredients(
-        existing.ingredients.map((ing) => ({
-          raw_material_id: ing.raw_material_id,
-          custom_name: ing.raw_material_name || '',
-          quantity: String(ing.quantity),
-          unit: ing.unit,
-        }))
+        existing.ingredients.map((ing) => {
+          const mat = materials.find((x) => x.id === ing.raw_material_id);
+          const rateUnit = (mat?.conversion_unit && mat.conversion_unit !== 'Quintal'
+            ? mat.conversion_unit
+            : ing.unit) as ConsumptionUnit;
+          const rateVal =
+            mat && mat.avg_purchase_price > 0 && mat.conversion_qty > 0
+              ? roundDec(mat.avg_purchase_price / mat.conversion_qty, 4)
+              : ing.cost_per_unit || 0;
+          return {
+            raw_material_id: ing.raw_material_id,
+            custom_name: ing.raw_material_name || '',
+            quantity: String(ing.quantity),
+            unit: ing.unit,
+            rate: rateVal > 0 ? String(rateVal) : '',
+            rate_unit: rateUnit,
+          };
+        })
       );
       setItemModalOpen(true);
       return;
@@ -149,19 +165,135 @@ export const InventoryPage: React.FC = () => {
       notes: item.notes || '',
     });
     setIngredients(
-      item.ingredients.map((ing) => ({
-        raw_material_id: ing.raw_material_id,
-        custom_name: ing.raw_material_name || '',
-        quantity: String(ing.quantity),
-        unit: ing.unit,
-      }))
+      item.ingredients.map((ing) => {
+        const mat = materials.find((x) => x.id === ing.raw_material_id);
+        const rateUnit = (mat?.conversion_unit && mat.conversion_unit !== 'Quintal'
+          ? mat.conversion_unit
+          : ing.unit) as ConsumptionUnit;
+        const rateVal =
+          mat && mat.avg_purchase_price > 0 && mat.conversion_qty > 0
+            ? roundDec(mat.avg_purchase_price / mat.conversion_qty, 4)
+            : ing.cost_per_unit || 0;
+        return {
+          raw_material_id: ing.raw_material_id,
+          custom_name: ing.raw_material_name || '',
+          quantity: String(ing.quantity),
+          unit: ing.unit,
+          rate: rateVal > 0 ? String(rateVal) : '',
+          rate_unit: rateUnit,
+        };
+      })
     );
     setItemModalOpen(true);
   };
 
   const addIngredientRow = () => {
     setItemError('');
-    setIngredients((prev) => [...prev, { raw_material_id: '', custom_name: '', quantity: '', unit: '' }]);
+    setIngredients((prev) => [
+      ...prev,
+      { raw_material_id: '', custom_name: '', quantity: '', unit: '', rate: '', rate_unit: '' },
+    ]);
+  };
+
+  const computeDraftIngCost = (r: DraftFoodIngredient): number => {
+    const qty = Number(r.quantity);
+    if (!Number.isFinite(qty) || qty <= 0 || !r.unit) return 0;
+    const mat =
+      r.raw_material_id !== ''
+        ? materials.find((x) => x.id === Number(r.raw_material_id))
+        : materials.find((x) => x.name.toLowerCase() === r.custom_name.trim().toLowerCase());
+
+    const rateVal = Number(r.rate);
+    const rateUnit = r.rate_unit || r.unit;
+    if (Number.isFinite(rateVal) && rateVal > 0 && rateUnit) {
+      try {
+        const qtyInRateUnit = convertUnit(qty, r.unit, rateUnit, mat?.density_g_per_ml);
+        return roundDec(qtyInRateUnit * rateVal, 2);
+      } catch {
+        return 0;
+      }
+    }
+    if (mat && mat.cost_per_consumption_unit > 0) {
+      try {
+        const qtyInMatCons = convertUnit(qty, r.unit, mat.consumption_unit, mat.density_g_per_ml);
+        return roundDec(qtyInMatCons * mat.cost_per_consumption_unit, 2);
+      } catch {
+        return 0;
+      }
+    }
+    return 0;
+  };
+
+  const draftRecipeCost = roundDec(
+    ingredients.reduce((sum, r) => sum + computeDraftIngCost(r), 0),
+    2
+  );
+
+  const exportCostingExcel = () => {
+    if (foodItems.length === 0) return;
+    const esc = (v: unknown) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const rowsHtml: string[] = [];
+    rowsHtml.push(
+      '<tr><th colspan="6" style="font-size:16px;font-weight:bold;background:#111;color:#fff;padding:8px;">Food Items Costing Report</th></tr>'
+    );
+    rowsHtml.push(
+      '<tr style="background:#f3f4f6;font-weight:bold;"><th>Food Item</th><th>Unit</th><th>Making Cost</th><th>Sale Price</th><th>Profit</th><th>R.M % / Margin %</th></tr>'
+    );
+
+    for (const item of foodItems) {
+      const making = item.total_recipe_cost ?? item.cost_price ?? 0;
+      const sale = item.selling_price || 0;
+      const profit = roundDec(sale - making, 2);
+      const rmPct = sale > 0 ? roundDec((making / sale) * 100, 2) : 0;
+      const marginPct = sale > 0 ? roundDec((profit / sale) * 100, 2) : 0;
+      rowsHtml.push(
+        `<tr><td><b>${esc(item.name)}</b></td><td>${esc(item.unit)}</td><td>${making.toFixed(2)}</td><td>${sale.toFixed(2)}</td><td>${profit.toFixed(2)}</td><td>RM ${rmPct.toFixed(2)}% | Margin ${marginPct.toFixed(2)}%</td></tr>`
+      );
+    }
+
+    rowsHtml.push('<tr><td colspan="6"></td></tr>');
+    rowsHtml.push(
+      '<tr><th colspan="6" style="font-size:14px;font-weight:bold;background:#111;color:#fff;padding:6px;">Detailed Recipe Costing Breakdown</th></tr>'
+    );
+
+    for (const item of foodItems) {
+      const making = item.total_recipe_cost ?? item.cost_price ?? 0;
+      const sale = item.selling_price || 0;
+      const profit = roundDec(sale - making, 2);
+      const rmPct = sale > 0 ? roundDec((making / sale) * 100, 2) : 0;
+      const marginPct = sale > 0 ? roundDec((profit / sale) * 100, 2) : 0;
+
+      rowsHtml.push(
+        `<tr style="background:#e5e7eb;font-weight:bold;"><td colspan="2">${esc(item.name.toUpperCase())} (${esc(item.unit)})</td><td>Qty</td><td>Unit</td><td>Rate / Unit</td><td>Cost</td></tr>`
+      );
+      for (const ing of item.ingredients) {
+        rowsHtml.push(
+          `<tr><td colspan="2">${esc(ing.raw_material_name || '')}</td><td>${ing.quantity}</td><td>${esc(ing.unit)}</td><td>${(ing.cost_per_unit || 0).toFixed(4)}</td><td>${(ing.estimated_cost || 0).toFixed(2)}</td></tr>`
+        );
+      }
+      rowsHtml.push(`<tr><td colspan="5"><b>MAKING</b></td><td><b>${making.toFixed(2)}</b></td></tr>`);
+      rowsHtml.push(`<tr><td colspan="5"><b>SALE</b></td><td><b>${sale.toFixed(2)}</b></td></tr>`);
+      rowsHtml.push(`<tr><td colspan="5"><b>PROFIT</b></td><td><b>${profit.toFixed(2)}</b></td></tr>`);
+      rowsHtml.push(`<tr><td colspan="5"><b>R.M %</b></td><td><b>${rmPct.toFixed(2)}%</b></td></tr>`);
+      rowsHtml.push(`<tr><td colspan="5"><b>MARGIN %</b></td><td><b>${marginPct.toFixed(2)}%</b></td></tr>`);
+      rowsHtml.push('<tr><td colspan="6"></td></tr>');
+    }
+
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8" /></head><body><table border="1" cellspacing="0" cellpadding="4">${rowsHtml.join('')}</table></body></html>`;
+    const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `food-items-costing-${new Date().toISOString().slice(0, 10)}.xls`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const handleSaveItem = async (e: React.FormEvent) => {
@@ -181,6 +313,8 @@ export const InventoryPage: React.FC = () => {
           custom_name: r.custom_name.trim(),
           quantity: Number(r.quantity),
           unit: r.unit,
+          rate: r.rate !== '' ? Number(r.rate) : undefined,
+          rate_unit: r.rate_unit || r.unit,
         }));
 
       if (!itemForm.name.trim()) throw new Error('Food item name is required.');
@@ -188,21 +322,9 @@ export const InventoryPage: React.FC = () => {
         throw new Error('Please add at least one ingredient with material, quantity, and unit.');
       }
 
-      const computedRecipeCost = ingredients.reduce((sum, r) => {
-        if (r.raw_material_id === '' || !r.quantity) return sum;
-        const m = materials.find((x) => x.id === Number(r.raw_material_id));
-        if (!m) return sum;
-        let factor = 1;
-        if (r.unit === 'KG' && m.consumption_unit === 'G') factor = 1000;
-        if (r.unit === 'G' && m.consumption_unit === 'KG') factor = 0.001;
-        if (r.unit === 'L' && m.consumption_unit === 'ML') factor = 1000;
-        if (r.unit === 'ML' && m.consumption_unit === 'L') factor = 0.001;
-        return roundDec(sum + Number(r.quantity) * factor * m.cost_per_consumption_unit, 2);
-      }, 0);
-
       const payload = {
         ...itemForm,
-        cost_price: itemForm.cost_price !== '' ? Number(itemForm.cost_price) : computedRecipeCost,
+        cost_price: itemForm.cost_price !== '' ? Number(itemForm.cost_price) : draftRecipeCost,
         selling_price: Number(itemForm.selling_price || 0),
         ingredients: validIngs,
       };
@@ -287,13 +409,23 @@ export const InventoryPage: React.FC = () => {
             Manufacture factory food items with raw material recipes. Produced stock syncs automatically to Inventory Trader.
           </p>
         </div>
-        <button
-          onClick={openCreateItem}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-black text-white text-sm font-medium hover:bg-neutral-800 transition-colors self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          Add Food Item
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            onClick={exportCostingExcel}
+            disabled={foodItems.length === 0}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-neutral-200 bg-white text-black text-sm font-medium hover:bg-neutral-50 transition-colors disabled:opacity-40"
+          >
+            <Download className="w-4 h-4" />
+            Export Costing Excel
+          </button>
+          <button
+            onClick={openCreateItem}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-black text-white text-sm font-medium hover:bg-neutral-800 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Add Food Item
+          </button>
+        </div>
       </div>
 
       {/* Two-Panel Barrel Layout */}
@@ -732,8 +864,11 @@ export const InventoryPage: React.FC = () => {
                     ? getCompatibleConsumptionUnits(mat.conversion_unit)
                     : (['G', 'KG', 'ML', 'L', 'Piece', 'Unit'] as ConsumptionUnit[]);
 
+                  const lineCost = computeDraftIngCost(row);
+                  const rateUnitOptions = ['KG', 'G', 'L', 'ML', 'Piece', 'Unit'] as ConsumptionUnit[];
+
                   return (
-                    <div key={idx} className="flex items-center gap-2">
+                    <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 p-2 rounded-lg border border-neutral-100 bg-neutral-50/50">
                       <input
                         type="text"
                         required
@@ -744,6 +879,15 @@ export const InventoryPage: React.FC = () => {
                           const matched = materials.find(
                             (m) => m.name.toLowerCase() === typed.trim().toLowerCase()
                           );
+                          const matchedRateUnit = matched
+                            ? ((matched.conversion_unit !== 'Quintal'
+                                ? matched.conversion_unit
+                                : matched.consumption_unit) as ConsumptionUnit)
+                            : '';
+                          const matchedRateVal =
+                            matched && matched.avg_purchase_price > 0 && matched.conversion_qty > 0
+                              ? String(roundDec(matched.avg_purchase_price / matched.conversion_qty, 4))
+                              : '';
                           setIngredients((prev) =>
                             prev.map((r, i) =>
                               i === idx
@@ -752,13 +896,15 @@ export const InventoryPage: React.FC = () => {
                                     custom_name: typed,
                                     raw_material_id: matched ? matched.id : '',
                                     unit: matched && !r.unit ? matched.consumption_unit : r.unit,
+                                    rate: matched && !r.rate ? matchedRateVal : r.rate,
+                                    rate_unit: matched && !r.rate_unit ? matchedRateUnit : r.rate_unit,
                                   }
                                 : r
                             )
                           );
                         }}
-                        placeholder="Select or type ingredient name..."
-                        className="flex-1 px-2.5 py-2 border border-neutral-200 rounded-lg text-xs"
+                        placeholder="Ingredient name..."
+                        className="sm:col-span-4 px-2.5 py-2 border border-neutral-200 rounded-lg text-xs bg-white"
                       />
                       <input
                         type="number"
@@ -772,7 +918,7 @@ export const InventoryPage: React.FC = () => {
                             prev.map((r, i) => (i === idx ? { ...r, quantity: e.target.value } : r))
                           )
                         }
-                        className="w-24 px-2.5 py-2 border border-neutral-200 rounded-lg text-xs"
+                        className="sm:col-span-2 px-2.5 py-2 border border-neutral-200 rounded-lg text-xs bg-white"
                       />
                       <select
                         required
@@ -784,7 +930,7 @@ export const InventoryPage: React.FC = () => {
                             )
                           )
                         }
-                        className="px-2.5 py-2 border border-neutral-200 rounded-lg text-xs bg-white"
+                        className="sm:col-span-1 px-2 py-2 border border-neutral-200 rounded-lg text-xs bg-white"
                       >
                         <option value="">Unit</option>
                         {compatUnits.map((u) => (
@@ -793,10 +939,44 @@ export const InventoryPage: React.FC = () => {
                           </option>
                         ))}
                       </select>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        placeholder="Rate (₹)"
+                        value={row.rate}
+                        onChange={(e) =>
+                          setIngredients((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, rate: e.target.value } : r))
+                          )
+                        }
+                        className="sm:col-span-2 px-2.5 py-2 border border-neutral-200 rounded-lg text-xs bg-white"
+                      />
+                      <select
+                        value={row.rate_unit || row.unit}
+                        onChange={(e) =>
+                          setIngredients((prev) =>
+                            prev.map((r, i) =>
+                              i === idx ? { ...r, rate_unit: e.target.value as ConsumptionUnit | '' } : r
+                            )
+                          )
+                        }
+                        className="sm:col-span-1 px-2 py-2 border border-neutral-200 rounded-lg text-xs bg-white"
+                      >
+                        <option value="">/ Unit</option>
+                        {rateUnitOptions.map((u) => (
+                          <option key={u} value={u}>
+                            / {u}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="sm:col-span-1 text-right text-xs font-semibold text-black">
+                        {formatCurrency(lineCost, itemForm.currency)}
+                      </div>
                       <button
                         type="button"
                         onClick={() => setIngredients((prev) => prev.filter((_, i) => i !== idx))}
-                        className="p-1.5 text-neutral-400 hover:text-black"
+                        className="sm:col-span-1 p-1.5 text-neutral-400 hover:text-black flex justify-end"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -808,25 +988,36 @@ export const InventoryPage: React.FC = () => {
                     <option key={m.id} value={m.name} />
                   ))}
                 </datalist>
-                <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-xs">
-                  <span className="text-neutral-500">Total Recipe Cost (per 1 {itemForm.unit || 'Unit'})</span>
-                  <strong className="text-black">
-                    {formatCurrency(
-                      ingredients.reduce((sum, r) => {
-                        if (r.raw_material_id === '' || !r.quantity) return sum;
-                        const m = materials.find((x) => x.id === Number(r.raw_material_id));
-                        if (!m) return sum;
-                        let factor = 1;
-                        if (r.unit === 'KG' && m.consumption_unit === 'G') factor = 1000;
-                        if (r.unit === 'G' && m.consumption_unit === 'KG') factor = 0.001;
-                        if (r.unit === 'L' && m.consumption_unit === 'ML') factor = 1000;
-                        if (r.unit === 'ML' && m.consumption_unit === 'L') factor = 0.001;
-                        return roundDec(sum + Number(r.quantity) * factor * m.cost_per_consumption_unit, 2);
-                      }, 0),
-                      itemForm.currency
-                    )}
-                  </strong>
-                </div>
+                {(() => {
+                  const sale = Number(itemForm.selling_price || 0);
+                  const profit = roundDec(sale - draftRecipeCost, 2);
+                  const rmPct = sale > 0 ? roundDec((draftRecipeCost / sale) * 100, 2) : 0;
+                  const marginPct = sale > 0 ? roundDec((profit / sale) * 100, 2) : 0;
+                  return (
+                    <div className="pt-3 border-t border-neutral-200 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                      <div className="p-2 rounded-lg bg-neutral-50 border border-neutral-200">
+                        <div className="text-[11px] text-neutral-500">Making Cost</div>
+                        <div className="font-bold text-black">{formatCurrency(draftRecipeCost, itemForm.currency)}</div>
+                      </div>
+                      <div className="p-2 rounded-lg bg-neutral-50 border border-neutral-200">
+                        <div className="text-[11px] text-neutral-500">Sale Price</div>
+                        <div className="font-bold text-black">{formatCurrency(sale, itemForm.currency)}</div>
+                      </div>
+                      <div className="p-2 rounded-lg bg-neutral-50 border border-neutral-200">
+                        <div className="text-[11px] text-neutral-500">Profit</div>
+                        <div className="font-bold text-black">{formatCurrency(profit, itemForm.currency)}</div>
+                      </div>
+                      <div className="p-2 rounded-lg bg-neutral-50 border border-neutral-200">
+                        <div className="text-[11px] text-neutral-500">R.M %</div>
+                        <div className="font-bold text-black">{rmPct.toFixed(2)}%</div>
+                      </div>
+                      <div className="p-2 rounded-lg bg-neutral-50 border border-neutral-200">
+                        <div className="text-[11px] text-neutral-500">Margin %</div>
+                        <div className="font-bold text-black">{marginPct.toFixed(2)}%</div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

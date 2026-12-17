@@ -388,15 +388,39 @@ function enrichFactoryItem(db: LocalDb, item: FactoryFoodRecord): FactoryFoodIte
 }
 
 function resolveOrCreateFactoryMaterial(db: LocalDb, ing: any): number {
-  if (ing.raw_material_id) return Number(ing.raw_material_id);
+  const rate = ing.rate !== undefined && ing.rate !== '' ? Number(ing.rate) : null;
+  const rateUnit = (String(ing.rate_unit || ing.unit || 'KG') as StandardUnit) || 'KG';
+
+  const applyRateToRow = (row: RawMaterialRecord) => {
+    if (rate !== null && Number.isFinite(rate) && rate >= 0) {
+      try {
+        const convUnitsPerRateUnit = convertUnit(1, row.conversion_unit, rateUnit, row.density_g_per_ml);
+        row.avg_purchase_price = roundPrecision(rate * row.conversion_qty * convUnitsPerRateUnit, 4);
+        row.updated_at = nowIso();
+      } catch {
+        // incompatible unit family; keep existing price
+      }
+    }
+  };
+
+  if (ing.raw_material_id) {
+    const id = Number(ing.raw_material_id);
+    const row = db.raw_materials.find((m) => m.id === id);
+    if (row && rate !== null && rate > 0) applyRateToRow(row);
+    return id;
+  }
   const customName = String(ing.custom_name || '').trim();
   if (!customName) {
     throw new Error('Each ingredient must have a raw material or custom ingredient name.');
   }
   const existing = db.raw_materials.find((m) => m.name.toLowerCase() === customName.toLowerCase());
-  if (existing) return existing.id;
+  if (existing) {
+    if (rate !== null && rate > 0) applyRateToRow(existing);
+    return existing.id;
+  }
 
   const unit = (String(ing.unit || 'G') as StandardUnit) || 'G';
+  const baseUnitForRate = rate !== null && rate > 0 ? rateUnit : unit;
   const now = nowIso();
   const id = allocId(db, 'raw_materials');
   db.raw_materials.push({
@@ -407,10 +431,10 @@ function resolveOrCreateFactoryMaterial(db: LocalDb, ing: any): number {
     category_id: null,
     supplier_id: null,
     status: 'Active',
-    purchase_unit_name: unit,
+    purchase_unit_name: baseUnitForRate,
     purchase_quantity_default: 1,
     conversion_qty: 1,
-    conversion_unit: unit,
+    conversion_unit: baseUnitForRate,
     consumption_unit: unit as ConsumptionUnit,
     display_mode: 'BASE_ONLY',
     display_unit: null,
@@ -419,7 +443,7 @@ function resolveOrCreateFactoryMaterial(db: LocalDb, ing: any): number {
     density_g_per_ml: null,
     current_stock_base: 0,
     min_stock_base: 0,
-    avg_purchase_price: 0,
+    avg_purchase_price: rate !== null && Number.isFinite(rate) ? rate : 0,
     currency: 'INR',
     active_hours: '',
     production_info: '',
