@@ -45,6 +45,9 @@ export const InventoryPage: React.FC = () => {
     category: '',
     image_url: '',
     unit: 'Pieces',
+    sales_unit: 'Pieces',
+    manufacturing_date: '',
+    expiry_date: '',
     cost_price: '',
     selling_price: '',
     currency: 'INR' as 'INR' | 'USD',
@@ -86,6 +89,9 @@ export const InventoryPage: React.FC = () => {
       category: '',
       image_url: '',
       unit: 'Pieces',
+      sales_unit: 'Pieces',
+      manufacturing_date: '',
+      expiry_date: '',
       cost_price: '',
       selling_price: '',
       currency: 'INR',
@@ -105,6 +111,9 @@ export const InventoryPage: React.FC = () => {
         category: existing.category,
         image_url: existing.image_url || '',
         unit: existing.unit,
+        sales_unit: existing.sales_unit || existing.unit,
+        manufacturing_date: existing.manufacturing_date || '',
+        expiry_date: existing.expiry_date || '',
         cost_price: String(existing.cost_price || existing.total_recipe_cost || ''),
         selling_price: String(existing.selling_price || ''),
         currency: existing.currency,
@@ -141,6 +150,9 @@ export const InventoryPage: React.FC = () => {
       category: m.category_name || '',
       image_url: m.image_url || '',
       unit: m.consumption_unit || 'Pieces',
+      sales_unit: m.consumption_unit || 'Pieces',
+      manufacturing_date: '',
+      expiry_date: '',
       cost_price: '',
       selling_price: m.cost_per_consumption_unit ? String(m.cost_per_consumption_unit) : '',
       currency: m.currency || 'INR',
@@ -159,6 +171,9 @@ export const InventoryPage: React.FC = () => {
       category: item.category,
       image_url: item.image_url || '',
       unit: item.unit,
+      sales_unit: item.sales_unit || item.unit,
+      manufacturing_date: item.manufacturing_date || '',
+      expiry_date: item.expiry_date || '',
       cost_price: String(item.cost_price || item.total_recipe_cost || ''),
       selling_price: String(item.selling_price || ''),
       currency: item.currency,
@@ -774,6 +789,36 @@ export const InventoryPage: React.FC = () => {
                   <option key={u} value={u} />
                 ))}
               </datalist>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-black mb-1">Sales Unit *</label>
+              <input
+                type="text"
+                required
+                list="factory-unit-options"
+                value={itemForm.sales_unit}
+                onChange={(e) => setItemForm({ ...itemForm, sales_unit: e.target.value })}
+                placeholder="KG, G, Box, Crate, Packet, Pieces..."
+                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-black mb-1">Manufacturing Date</label>
+              <input
+                type="date"
+                value={itemForm.manufacturing_date}
+                onChange={(e) => setItemForm({ ...itemForm, manufacturing_date: e.target.value })}
+                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-black mb-1">Expiry Date</label>
+              <input
+                type="date"
+                value={itemForm.expiry_date}
+                onChange={(e) => setItemForm({ ...itemForm, expiry_date: e.target.value })}
+                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-black mb-1">Cost Price</label>

@@ -231,6 +231,9 @@ export interface FactoryFoodItem {
   category: string;
   image_url: string;
   unit: string;
+  sales_unit?: string;
+  manufacturing_date?: string;
+  expiry_date?: string;
   available_stock: number;
   cost_price: number;
   selling_price: number;
