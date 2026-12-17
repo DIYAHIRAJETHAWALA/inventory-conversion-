@@ -358,34 +358,16 @@ export const InventoryTraderPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Inventory Trader Dashboard KPIs */}
+      {/* Inventory Trader Summary KPIs (Total Products & Total Quantity Purchased) */}
       {dashStats && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
           <div className="bg-white border border-neutral-200 rounded-xl p-3.5">
             <span className="text-[11px] font-semibold uppercase text-neutral-500">Total Products</span>
             <div className="text-xl font-bold text-black mt-1">{dashStats.total_products}</div>
           </div>
           <div className="bg-white border border-neutral-200 rounded-xl p-3.5">
-            <span className="text-[11px] font-semibold uppercase text-neutral-500">Factory Products</span>
-            <div className="text-xl font-bold text-black mt-1">{dashStats.factory_produced_products}</div>
-          </div>
-          <div className="bg-white border border-neutral-200 rounded-xl p-3.5">
-            <span className="text-[11px] font-semibold uppercase text-neutral-500">Direct-Sale</span>
-            <div className="text-xl font-bold text-black mt-1">{dashStats.direct_sale_products}</div>
-          </div>
-          <div className="bg-white border border-neutral-200 rounded-xl p-3.5">
-            <span className="text-[11px] font-semibold uppercase text-neutral-500">Available Stock</span>
-            <div className="text-xl font-bold text-black mt-1">{dashStats.total_available_stock}</div>
-          </div>
-          <div className="bg-white border border-neutral-200 rounded-xl p-3.5">
-            <span className="text-[11px] font-semibold uppercase text-neutral-500">Franchise Purchased</span>
+            <span className="text-[11px] font-semibold uppercase text-neutral-500">Total Quantity Purchased</span>
             <div className="text-xl font-bold text-black mt-1">{dashStats.total_purchased_by_franchises}</div>
-          </div>
-          <div className="bg-white border border-neutral-200 rounded-xl p-3.5">
-            <span className="text-[11px] font-semibold uppercase text-neutral-500 flex items-center gap-1">
-              <AlertTriangle className="w-3 h-3" /> Low Stock
-            </span>
-            <div className="text-xl font-bold text-black mt-1">{dashStats.low_stock_products?.length ?? 0}</div>
           </div>
         </div>
       )}
@@ -429,19 +411,6 @@ export const InventoryTraderPage: React.FC = () => {
         <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
           <div className="p-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              {(['ALL', 'FACTORY', 'DIRECT'] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setTypeFilter(t)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                    typeFilter === t
-                      ? 'bg-black text-white border-black'
-                      : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-50'
-                  }`}
-                >
-                  {t === 'ALL' ? 'All Items' : t === 'FACTORY' ? 'Factory-Produced' : 'Direct-Sale'}
-                </button>
-              ))}
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
