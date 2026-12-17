@@ -50,7 +50,7 @@ export const ReportsPage: React.FC = () => {
   const tabs = [
     { id: 'raw-material-stock', label: 'Raw Material Stock', icon: <Package className="w-4 h-4" /> },
     { id: 'factory-production', label: 'Factory Production', icon: <ChefHat className="w-4 h-4" /> },
-    { id: 'trader-stock', label: 'Inventory Trader Stock', icon: <Store className="w-4 h-4" /> },
+    { id: 'trader-stock', label: 'Traded Item Stock', icon: <Store className="w-4 h-4" /> },
     { id: 'franchise-purchases', label: 'Franchise-wise Purchases', icon: <ShoppingBag className="w-4 h-4" /> },
     { id: 'stock-movement', label: 'Product-wise Stock Movement', icon: <ArrowLeftRight className="w-4 h-4" /> },
   ];
@@ -60,7 +60,7 @@ export const ReportsPage: React.FC = () => {
       <div className="border-b border-neutral-200 pb-4">
         <h1 className="text-2xl font-bold text-black">Inventory &amp; Supply Reports</h1>
         <p className="text-sm text-neutral-500 mt-1">
-          Live reports across Raw Materials, Factory Production, Inventory Trader, and Franchise Purchases.
+          Live reports across Raw Materials, Factory Production, Traded Item, and Franchise Purchases.
         </p>
       </div>
 

@@ -315,7 +315,7 @@ export const InventoryTraderPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-200 pb-4">
         <div>
-          <h1 className="text-2xl font-bold text-black">Inventory Trader</h1>
+          <h1 className="text-2xl font-bold text-black">Traded Item</h1>
           <p className="text-sm text-neutral-500 mt-0.5">
             {isFranchiseRole
               ? 'Browse available factory & direct-sale products, add to cart, and confirm franchise purchases.'
@@ -503,7 +503,7 @@ export const InventoryTraderPage: React.FC = () => {
             <div>
               <h3 className="text-sm font-bold text-black">Franchise Stock Storage</h3>
               <p className="text-xs text-neutral-500 mt-0.5">
-                Food items and raw stock purchased by each franchise from Factory / Inventory Trader.
+                Food items and raw stock purchased by each franchise from Factory / Traded Item.
               </p>
             </div>
             <select
@@ -612,7 +612,7 @@ export const InventoryTraderPage: React.FC = () => {
         open={cartOpen}
         onClose={() => setCartOpen(false)}
         title="Franchise Purchase Cart"
-        subtitle="Confirm purchase to automatically deduct stock from Inventory Trader."
+        subtitle="Confirm purchase to automatically deduct stock from Traded Item."
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleCheckout} className="space-y-4">

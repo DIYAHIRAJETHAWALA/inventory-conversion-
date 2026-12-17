@@ -23,7 +23,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" />, roles: ['Admin'] },
   { label: 'Raw Material', to: '/raw-materials', icon: <Package className="w-4 h-4" />, roles: ['Admin', 'Factory Staff'] },
   { label: 'Inventory', to: '/inventory', icon: <Boxes className="w-4 h-4" />, roles: ['Admin', 'Factory Staff'] },
-  { label: 'Inventory Trader', to: '/inventory-trader', icon: <Store className="w-4 h-4" />, roles: ['Admin', 'Factory Staff', 'Franchise'] },
+  { label: 'Traded Item', to: '/inventory-trader', icon: <Store className="w-4 h-4" />, roles: ['Admin', 'Factory Staff', 'Franchise'] },
   { label: 'Reports', to: '/reports', icon: <FileBarChart2 className="w-4 h-4" />, roles: ['Admin', 'Factory Staff'] },
 ];
 

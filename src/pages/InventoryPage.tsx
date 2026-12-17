@@ -367,7 +367,7 @@ export const InventoryPage: React.FC = () => {
 
   const handleDeleteItem = async (item: FactoryFoodItem, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm(`Delete "${item.name}"? This will also remove it from Inventory Trader.`)) return;
+    if (!confirm(`Delete "${item.name}"? This will also remove it from Traded Item.`)) return;
     await api.deleteFactoryItem(item.id);
     if (selectedItem?.id === item.id) setSelectedItem(null);
     await loadAll();
@@ -428,7 +428,7 @@ export const InventoryPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold text-black">Factory Production &amp; Recipes</h1>
           <p className="text-sm text-neutral-500 mt-0.5">
-            Manufacture factory food items with raw material recipes. Produced stock syncs automatically to Inventory Trader.
+            Manufacture factory food items with raw material recipes. Produced stock syncs automatically to Traded Item.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
@@ -568,7 +568,7 @@ export const InventoryPage: React.FC = () => {
             <div>
               <h2 className="text-sm font-bold text-black">Factory Food Items &amp; Recipes</h2>
               <p className="text-xs text-neutral-500 mt-0.5">
-                Click Produce to manufacture units, deduct raw materials, and sync stock to Inventory Trader.
+                Click Produce to manufacture units, deduct raw materials, and sync stock to Traded Item.
               </p>
             </div>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-neutral-100 text-black border border-neutral-200">
@@ -1202,7 +1202,7 @@ export const InventoryPage: React.FC = () => {
         open={produceOpen}
         onClose={() => setProduceOpen(false)}
         title={`Produce ${produceTarget?.name || ''}`}
-        subtitle="Enter production quantity. Required raw materials will be deducted and finished stock will sync to Inventory Trader."
+        subtitle="Enter production quantity. Required raw materials will be deducted and finished stock will sync to Traded Item."
         maxWidth="max-w-2xl"
       >
         {produceTarget && (
