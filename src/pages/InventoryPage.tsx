@@ -688,13 +688,26 @@ export const InventoryPage: React.FC = () => {
                             />
                           </td>
                           <td className="px-5 py-3 text-right">
-                            <button
-                              onClick={() => openRecipeForMaterial(m)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white text-xs font-medium text-black hover:bg-neutral-100"
-                            >
-                              {hasRecipe ? <Edit3 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                              {hasRecipe ? 'Edit Recipe' : 'Add Recipe'}
-                            </button>
+                            <div className="inline-flex items-center gap-1.5 justify-end">
+                              <button
+                                onClick={() => openRecipeForMaterial(m)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white text-xs font-medium text-black hover:bg-neutral-100"
+                              >
+                                {hasRecipe ? <Edit3 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                                {hasRecipe ? 'Edit Recipe' : 'Add Recipe'}
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  if (!confirm(`Delete raw material "${m.name}"?`)) return;
+                                  await api.deleteRawMaterial(m.id);
+                                  await loadAll();
+                                }}
+                                className="p-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-500 hover:text-black hover:bg-neutral-100"
+                                title="Delete Raw Material"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
