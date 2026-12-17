@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatCurrency, roundDec } from '../lib/unitConversion';
-import { FactoryFoodItem, FranchiseOutlet, FranchisePurchase, TraderProduct } from '../types';
+import { FactoryFoodItem, FranchiseOutlet, FranchisePurchase, RawMaterial, TraderProduct } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { Modal } from '../components/Modal';
 import { AddStockModal } from '../components/AddStockModal';
@@ -31,6 +31,7 @@ export const InventoryTraderPage: React.FC = () => {
   const canManage = role === 'Admin' || role === 'Factory Staff';
 
   const [products, setProducts] = useState<TraderProduct[]>([]);
+  const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
   const [factoryItems, setFactoryItems] = useState<FactoryFoodItem[]>([]);
   const [franchises, setFranchises] = useState<FranchiseOutlet[]>([]);
   const [purchases, setPurchases] = useState<FranchisePurchase[]>([]);
@@ -94,7 +95,7 @@ export const InventoryTraderPage: React.FC = () => {
   const [franchiseForm, setFranchiseForm] = useState({ name: '', city: '', manager: '' });
 
   const loadAll = async () => {
-    const [prods, fItems, frs, purs, dash] = await Promise.all([
+    const [prods, mats, fItems, frs, purs, dash] = await Promise.all([
       api.getTraderProducts({
         type: typeFilter,
         category: categoryFilter || undefined,
@@ -102,6 +103,7 @@ export const InventoryTraderPage: React.FC = () => {
         onlyAvailable: isFranchiseRole,
         sort: sortBy || undefined,
       }),
+      api.getRawMaterials(),
       api.getFactoryItems(),
       api.getFranchises(),
       api.getFranchisePurchases({
@@ -114,6 +116,7 @@ export const InventoryTraderPage: React.FC = () => {
       api.getTraderDashboard(),
     ]);
     setProducts(prods);
+    setRawMaterials(mats);
     setFactoryItems(fItems);
     setFranchises(frs);
     setPurchases(purs);
@@ -803,7 +806,8 @@ export const InventoryTraderPage: React.FC = () => {
       <AddStockModal
         open={fullAddStockOpen}
         onClose={() => setFullAddStockOpen(false)}
-        onSaved={loadAll}
+        materials={rawMaterials}
+        onSuccess={loadAll}
         initialMode="new"
       />
 
