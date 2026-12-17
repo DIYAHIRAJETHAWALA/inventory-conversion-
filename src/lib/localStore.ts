@@ -104,6 +104,7 @@ interface FactoryFoodRecord {
   image_url: string;
   unit: string;
   sales_unit?: string;
+  sales_qty?: number;
   manufacturing_date?: string;
   expiry_date?: string;
   available_stock: number;
@@ -1261,7 +1262,7 @@ export const localStore = {
 
   createFactoryItem: async (b: any) => {
     const db = loadDb();
-    const { name, category, image_url, unit, sales_unit, manufacturing_date, expiry_date, cost_price, selling_price, currency, notes, ingredients } = b;
+    const { name, category, image_url, unit, sales_unit, sales_qty, manufacturing_date, expiry_date, cost_price, selling_price, currency, notes, ingredients } = b;
     if (!name || !String(name).trim()) throw new Error('Food item name is required.');
     if (!Array.isArray(ingredients) || ingredients.length === 0) {
       throw new Error('At least one recipe ingredient is required.');
@@ -1298,6 +1299,7 @@ export const localStore = {
       image_url: String(image_url || ''),
       unit: String(unit || 'Pieces').trim(),
       sales_unit: String(sales_unit || unit || 'Pieces').trim(),
+      sales_qty: Number(sales_qty || 1),
       manufacturing_date: String(manufacturing_date || ''),
       expiry_date: String(expiry_date || ''),
       available_stock: 0,
@@ -1321,7 +1323,7 @@ export const localStore = {
     const idx = db.factory_food_items.findIndex((f) => f.id === id);
     if (idx === -1) throw new Error('Factory food item not found.');
     const existing = db.factory_food_items[idx];
-    const { name, category, image_url, unit, sales_unit, manufacturing_date, expiry_date, cost_price, selling_price, currency, notes, ingredients } = b;
+    const { name, category, image_url, unit, sales_unit, sales_qty, manufacturing_date, expiry_date, cost_price, selling_price, currency, notes, ingredients } = b;
     if (!name || !String(name).trim()) throw new Error('Food item name is required.');
     if (!Array.isArray(ingredients) || ingredients.length === 0) {
       throw new Error('At least one recipe ingredient is required.');
@@ -1349,6 +1351,7 @@ export const localStore = {
       image_url: String(image_url || ''),
       unit: String(unit || 'Pieces').trim(),
       sales_unit: String(sales_unit || unit || existing.sales_unit || 'Pieces').trim(),
+      sales_qty: Number(sales_qty ?? existing.sales_qty ?? 1),
       manufacturing_date: String(manufacturing_date ?? existing.manufacturing_date ?? ''),
       expiry_date: String(expiry_date ?? existing.expiry_date ?? ''),
       cost_price: Number(cost_price ?? existing.cost_price),

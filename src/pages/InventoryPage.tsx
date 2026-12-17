@@ -46,6 +46,7 @@ export const InventoryPage: React.FC = () => {
     image_url: '',
     unit: 'Pieces',
     sales_unit: 'Pieces',
+    sales_qty: '',
     manufacturing_date: '',
     expiry_date: '',
     cost_price: '',
@@ -90,6 +91,7 @@ export const InventoryPage: React.FC = () => {
       image_url: '',
       unit: 'Pieces',
       sales_unit: 'Pieces',
+      sales_qty: '',
       manufacturing_date: '',
       expiry_date: '',
       cost_price: '',
@@ -112,6 +114,7 @@ export const InventoryPage: React.FC = () => {
         image_url: existing.image_url || '',
         unit: existing.unit,
         sales_unit: existing.sales_unit || existing.unit,
+        sales_qty: existing.sales_qty ? String(existing.sales_qty) : '',
         manufacturing_date: existing.manufacturing_date || '',
         expiry_date: existing.expiry_date || '',
         cost_price: String(existing.cost_price || existing.total_recipe_cost || ''),
@@ -151,6 +154,7 @@ export const InventoryPage: React.FC = () => {
       image_url: m.image_url || '',
       unit: m.consumption_unit || 'Pieces',
       sales_unit: m.consumption_unit || 'Pieces',
+      sales_qty: '',
       manufacturing_date: '',
       expiry_date: '',
       cost_price: '',
@@ -172,6 +176,7 @@ export const InventoryPage: React.FC = () => {
       image_url: item.image_url || '',
       unit: item.unit,
       sales_unit: item.sales_unit || item.unit,
+      sales_qty: item.sales_qty ? String(item.sales_qty) : '',
       manufacturing_date: item.manufacturing_date || '',
       expiry_date: item.expiry_date || '',
       cost_price: String(item.cost_price || item.total_recipe_cost || ''),
@@ -790,17 +795,31 @@ export const InventoryPage: React.FC = () => {
                 ))}
               </datalist>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-black mb-1">Sales Unit *</label>
-              <input
-                type="text"
-                required
-                list="factory-unit-options"
-                value={itemForm.sales_unit}
-                onChange={(e) => setItemForm({ ...itemForm, sales_unit: e.target.value })}
-                placeholder="KG, G, Box, Crate, Packet, Pieces..."
-                className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
-              />
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-black mb-1">Sales Unit *</label>
+                <input
+                  type="text"
+                  required
+                  list="factory-unit-options"
+                  value={itemForm.sales_unit}
+                  onChange={(e) => setItemForm({ ...itemForm, sales_unit: e.target.value })}
+                  placeholder="KG, G, Box, Packet..."
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-black mb-1">Qty to Sale</label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={itemForm.sales_qty}
+                  onChange={(e) => setItemForm({ ...itemForm, sales_qty: e.target.value })}
+                  placeholder="e.g. 10"
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
+                />
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold text-black mb-1">Manufacturing Date</label>
