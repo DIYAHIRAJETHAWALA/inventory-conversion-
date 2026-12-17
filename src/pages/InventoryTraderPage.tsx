@@ -37,7 +37,7 @@ export const InventoryTraderPage: React.FC = () => {
   const [purchases, setPurchases] = useState<FranchisePurchase[]>([]);
   const [dashStats, setDashStats] = useState<any>(null);
 
-  const [activeTab, setActiveTab] = useState<'catalog' | 'purchases' | 'storage'>('catalog');
+  const [activeTab, setActiveTab] = useState<'purchases' | 'storage'>('purchases');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'DIRECT' | 'FACTORY'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [sortBy, setSortBy] = useState('');
@@ -375,16 +375,6 @@ export const InventoryTraderPage: React.FC = () => {
       {/* Sub-Tabs */}
       <div className="flex items-center gap-2 border-b border-neutral-200">
         <button
-          onClick={() => setActiveTab('catalog')}
-          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-            activeTab === 'catalog'
-              ? 'border-black text-black font-semibold'
-              : 'border-transparent text-neutral-500 hover:text-black'
-          }`}
-        >
-          Products Catalog ({products.length})
-        </button>
-        <button
           onClick={() => setActiveTab('purchases')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'purchases'
@@ -406,163 +396,7 @@ export const InventoryTraderPage: React.FC = () => {
         </button>
       </div>
 
-      {/* TAB 1: PRODUCTS CATALOG */}
-      {activeTab === 'catalog' && (
-        <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
-          <div className="p-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="px-3 py-1.5 border border-neutral-200 rounded-lg text-xs bg-white"
-              >
-                <option value="">All Categories</option>
-                {categories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="px-3 py-1.5 border border-neutral-200 rounded-lg text-xs bg-white"
-              >
-                <option value="">Sort: Newest</option>
-                <option value="name">Name (A-Z)</option>
-                <option value="stock_desc">Stock (High-Low)</option>
-                <option value="stock_asc">Stock (Low-High)</option>
-                <option value="price_asc">Price (Low-High)</option>
-                <option value="price_desc">Price (High-Low)</option>
-              </select>
-            </div>
-            <div className="relative">
-              <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search products..."
-                className="pl-9 pr-3 py-2 border border-neutral-200 rounded-lg text-sm w-56 focus:outline-none focus:border-black"
-              />
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-neutral-50 text-xs uppercase text-neutral-500 border-b border-neutral-200">
-                <tr>
-                  <th className="px-4 py-3">Product</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Available Stock</th>
-                  <th className="px-4 py-3">Selling Price</th>
-                  <th className="px-4 py-3 text-right">Purchase / Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200">
-                {products.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-sm text-neutral-500">
-                      No available products yet. Produce factory items in Inventory or add Direct-Sale products.
-                    </td>
-                  </tr>
-                ) : (
-                  products.map((p) => (
-                    <tr key={p.id} className="hover:bg-neutral-50/60">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          {p.image_url ? (
-                            <img
-                              src={p.image_url}
-                              alt={p.name}
-                              className="w-9 h-9 rounded-lg object-cover border border-neutral-200 shrink-0"
-                            />
-                          ) : (
-                            <div className="w-9 h-9 rounded-lg bg-neutral-100 border border-neutral-200 flex items-center justify-center text-black shrink-0">
-                              <Package className="w-4 h-4" />
-                            </div>
-                          )}
-                          <div>
-                            <div className="font-semibold text-black">{p.name}</div>
-                            {p.supplier_name && (
-                              <div className="text-[11px] text-neutral-500">Supplier: {p.supplier_name}</div>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge
-                          status={
-                            p.item_type === 'FACTORY'
-                              ? 'Factory Produced'
-                              : p.item_type === 'RAW_MATERIAL'
-                              ? 'Raw Material'
-                              : 'Direct Sale'
-                          }
-                          variant={p.item_type === 'FACTORY' ? 'navy' : 'neutral'}
-                        />
-                      </td>
-                      <td className="px-4 py-3 text-neutral-600">{p.category || '—'}</td>
-                      <td className="px-4 py-3 font-bold text-black">
-                        {p.available_stock} {p.sales_unit}
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-black">
-                        {formatCurrency(p.selling_price, p.currency)}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <input
-                            type="number"
-                            min="1"
-                            max={p.available_stock}
-                            step="any"
-                            placeholder="Qty"
-                            value={qtyInputs[p.id] || ''}
-                            onChange={(e) => setQtyInputs((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                            className="w-16 px-2 py-1 border border-neutral-200 rounded text-xs"
-                          />
-                          <button
-                            onClick={() => addToCart(p)}
-                            disabled={p.available_stock <= 0}
-                            className="px-2.5 py-1 rounded-md bg-black text-white text-xs font-medium hover:bg-neutral-800 disabled:opacity-40"
-                          >
-                            Add to Cart
-                          </button>
-                          {canManage && p.item_type === 'DIRECT' && (
-                            <>
-                              <button
-                                onClick={() => openEditDirect(p)}
-                                className="p-1.5 text-neutral-400 hover:text-black"
-                                title="Edit"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={async () => {
-                                  if (!confirm(`Delete "${p.name}"?`)) return;
-                                  await api.deleteTraderProduct(p.id);
-                                  loadAll();
-                                }}
-                                className="p-1.5 text-neutral-400 hover:text-black"
-                                title="Delete"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: FRANCHISE PURCHASE HISTORY */}
+      {/* TAB 1: FRANCHISE PURCHASE HISTORY */}
       {activeTab === 'purchases' && (
         <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
           <div className="p-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
